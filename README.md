@@ -32,7 +32,7 @@ DSH（DeepSeekRuntime）的 **技能 / MCP / 规则** 统一管理器。0.5.0 �
 
 | 📑 页签 | 📦 内容 | ⚙️ 可做的动作 |
 | --- | --- | --- |
-| 技能 | profile 扫描 + 宿主内置 + 用户/项目扫描根 | 搜索、来源（全部/内置/第三方）与分类筛选、平铺卡片、详情、启停（写 frontmatter `disable-model-invocation`，可逆）、卸载 |
+| 技能 | profile 扫描 + 宿主内置 + 用户/项目扫描根 + 13 个 Agent 目录（claude/codex/cursor/... 默认存在即扫） | 搜索、来源（全部/内置/第三方）与分类筛选、平铺卡片、详情、启停（写 frontmatter `disable-model-invocation`，可逆）、卸载 |
 | MCP | `dsh-mcp-client` 行解析出的服务器 | 搜索、分类筛选、详情、停用标签、启停（仅自家 `pstack-triad-mcp-*` 行） |
 | 规则 | `rules.json` 的当前条目 | **只读**：展开全文，无任何写入口 |
 | 发现 | 市场搜索结果 | 搜索、类型切换、安装（plan → 缺参输入 → do）、已装标记、卸载 |

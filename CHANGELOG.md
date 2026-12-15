@@ -5,6 +5,32 @@
 
 ---
 
+## v0.5.6 — 2026-12-16（技能多来源：13 个 Agent 目录）
+
+### Added
+- 技能扫描新增 13 个 coding agent 的用户级目录 + 12 个项目级目录（claude/codex/gemini/cursor/copilot/opencode/windsurf/trae/qoder/roo/codebuddy/workbuddy/openclaw），来源记 `user-*` / `project-*`；同名时 DSH/通用来源优先（先到先得）。
+  证据：`plugin/api.js` 的 AGENT_HOME_SOURCES / AGENT_PROJECT_SOURCES；`test/skills-sources.test.mjs` 3 pass；全量 `node --test` → tests 123 / pass 122 / fail 0 / skipped 1。
+  原因：竞品 @awoodwhale/dsh-skill-mcp-manager 读 15 个 agent 来源，本插件此前只扫 DSH + .agents 的用户/项目 4 个根。
+  影响：本机其他 Agent 的技能默认可看见（origin third-party）；未安装的目录不产生条目。
+
+### Changed / Fixed / Removed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.5.6）
+- `node --test test/*.test.mjs` → tests 123 / pass 122 / fail 0 / skipped 1
+- `node tools/verify-ui.mjs` → pass=29 fail=0
+
+### 时间线（v0.5.6）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 01:30 | 读竞品 sources.js 的 SOURCE_CATALOG（15 来源） | awoodwhale/dsh-skill-mcp-manager lib/sources.js |
+| 2026-12-16 01:35 | 加 13 个用户级 + 12 个项目级 Agent 技能目录 | `test/skills-sources.test.mjs` 3 pass |
+
+### 回退（v0.5.6）
+- 回退到 v0.5.5：`git checkout v0.5.5`
+
+---
+
 ## v0.5.5 — 2026-12-16（MCP 启停接入 UI，自家行）
 
 ### Added
