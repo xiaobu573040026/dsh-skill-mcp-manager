@@ -1,0 +1,175 @@
+# 📜 变更记录 · dsh-skill-mcp-manager（pstack-triad）
+
+格式：Keep a Changelog 2.0.0；版本判据：SemVer 2.0.0。
+每条变更按四要素记录：**一句话 → 证据 → 原因 → 影响**。
+
+---
+
+## v0.5.2 — 2026-12-16（GitHub 交付模板补齐 + 截图隐私裁剪）
+
+### Fixed
+- 发布截图不再含隐私：删掉含 DSH 左侧会话列表、中间会话正文、底部输入框的整屏图，换成只保留「技能 MCP 管理」面板的裁剪图与详情弹窗图（`docs/screenshots/`）。
+  证据：`docs/screenshots/skill-mcp-manager.png` 1038×474；`docs/screenshots/skill-mcp-manager-modal.png` 651×415；发布副本 `preview/` 已移除。
+  原因：v0.5.1 的截图是从整屏截的，左侧会话标题与中间会话内容属于隐私。
+  影响：README / ABOUT / release notes 改引新图；无功能变化。
+- 按 GitHub 交付模板 v2 补齐发布物：`CHANGELOG.md`、`ABOUT.md`、实测客户端声明、时间线、回退步骤、release 附件。
+  证据：`CHANGELOG.md`、`ABOUT.md`、`scripts/release.mjs`、release v0.5.2 附件。
+  原因：v0.5.0 / v0.5.1 发布时只做了 README + release，缺模板强制项。
+  影响：无运行行为变化；仓库材料可回溯、可回退。
+- `package.json` 的 description 补上实测客户端（DSH 0.3.0-rc.2），version → 0.5.2。
+  证据：`package.json`、`plugin/package.json`。
+  原因：模板「客户端版本声明（强制项）」要求五处一致。
+  影响：无行为变化。
+
+### Added
+- `CHANGELOG.md`、`ABOUT.md`、`docs/screenshots/`、`docs/github-交付模板.md`、`scripts/release.mjs`（幂等发布：tag/release/附件存在即跳过）。
+  证据：见仓库文件。
+  原因：模板第 3/10/11/12 步的产物要落在仓库内。
+  影响：无。
+
+### Changed
+- README 按模板骨架重写（实测客户端版本 / 30 秒看懂 / 诚实缺口 / 版本与变更节）。
+  证据：`README.md`。
+  原因：旧 README 缺实测版本与缺口表。
+  影响：读者能直接看到实测范围。
+
+### Removed
+- `preview/` 旧静态预览（整屏截图）。
+  证据：`git ls-files preview` 为空。
+  原因：隐私 + 旧截图（12-10 旧 UI）。
+  影响：新图在 `docs/screenshots/`。
+
+### Deprecated
+（无）
+
+### Security
+- 截图隐私：裁剪掉 DSH 左侧会话/工作区列表、中间会话正文与标题、底部输入框内容后才发布。
+  证据：本文档「Removed」；`docs/screenshots` 尺寸。
+  原因：用户 2026-12-16 指出这些属于隐私。
+  影响：已公开提交里的旧截图需清理历史（见诚实缺口）。
+
+### Performance
+（无）
+
+### 验证（v0.5.2）
+- `node verify.mjs --profile desktop` → ok=11 / manual=1 / broken=1（既有 `instruction-followed` 的 zstdPath 缺失，与本次无关）/ pending=0
+- `node tools/verify-ui.mjs` → pass=27 / fail=0
+- 截图裁剪后尺寸：1038×474（面板）、651×415（弹窗）
+
+### 时间线（v0.5.2）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 00:05 | 按用户要求裁剪截图，只保留主面板与弹窗 | `docs/screenshots/*.png`（1038×474 / 651×415） |
+| 2026-12-16 00:10 | 模板文件增补截图隐私条款 | `work/refs/github-交付模板.md` 第七/八节 + 记忆 m-a012e49474 |
+| 2026-12-16 00:20 | 补齐 CHANGELOG / ABOUT / README 骨架 / 发布脚本 / 模板副本 | 本仓库文件 |
+
+### 回退（v0.5.2）
+- 三件套：tag `v0.5.2` / release `v0.5.2` / 附件 `pstack-triad-0.5.2.tgz`
+- 回退途径：
+  1. **release 附件**（npm 通道未发布，故 npm 安装指定版本这条不可用）：`pnpm add file:<下载>/pstack-triad-0.5.2.tgz`
+  2. **源码 checkout tag**：`git checkout v0.5.1`（或 `v0.5.0`）后重新链接 profile，重启 DSH。
+- 回退前：备份 `%USERPROFILE%\.dsh\profiles\desktop\cordis.patch.yml` 与 `package.json`
+- 回退后：重启 DSH → 打开「插件」页 → 面板可开 → `node verify.mjs --profile desktop`。
+- 说明：v0.5.1 → bundle 模式的改动回调见下节（profile patch 行、dsh.profile.bundles）。
+
+---
+
+## v0.5.1 — 2026-12-15（插件页可见：bundle 注册 + 中文标题）
+
+### Added
+- DSH「插件」页可见：`package.json` 增加 `dsh.bundle.patch: cordis.patch.yml`，并加入 profile 的 `dsh.profile.bundles`。
+  证据：`verify.mjs` 输出 `patch-row-present count=1 via=bundle#15`。
+  原因：DSH 插件页只列组合包（bundle）；pstack-triad 缺 dsh.bundle，且不在 bundles 清单。
+  影响：需重启 DSH 生效；行由包内 `cordis.patch.yml` 提供，不再重复写入 profile。
+- `locale/zh.json` / `locale/en.json`：插件页显示中文标题「技能 MCP 管理」。
+  证据：`locale/zh.json` 的 `meta.title`。
+  原因：无 locale 时标题回退到包名 pstack-triad。
+  影响：无。
+
+### Fixed
+- profile `cordis.patch.yml` 删除重复的 `pstack-triad-skill-filesystem` 行（改由 bundle patch 提供）。
+  证据：`verify.mjs` 的 patch-row-present 从 profile 行变为 bundle 行。
+  原因：bundle 与 profile 同 id 行会双挂载。
+  影响：旧安装升级时需删该行（本机已自动完成，备份见 `~/.dsh/profiles/desktop/*.bak-pstack-triad-bundle-*`）。
+- `verify.mjs` / `install.mjs` 适配组合包模式（不再往 profile 行重复写入）。
+  证据：verify 输出 `via=bundle#15`；install log NOTE 分支。
+  原因：否则 verify 会误报、install 会重复追加。
+  影响：无。
+
+### Changed
+- 发布预览截图换成新的 UI 截图（**未裁剪**，该问题在 v0.5.2 纠正）。
+  证据：v0.5.2 的 Removed / Security 节。
+  原因：旧图是 12-10 的旧 UI。
+  影响：README 的图片引用在 v0.5.2 改到裁剪版。
+
+### Removed
+- `preview/ui-dark.png`、`preview/index.html`、`preview/theme.css`（旧 UI 静态预览）。
+  证据：`git log --stat`。
+  原因：旧 UI 已不存在。
+  影响：无。
+
+### Deprecated
+（无）
+### Security
+（无）
+### Performance
+（无）
+
+### 验证（v0.5.1）
+- `node verify.mjs --profile desktop` → ok=11 / manual=1 / broken=1（既有）
+- `node tools/verify-ui.mjs` → pass=27 fail=0
+
+### 时间线（v0.5.1）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-15 23:40 | 用户反馈插件页看不到 + 图是旧版 | 根因：DSH 插件页只列 bundle |
+| 2026-12-15 23:51 | 加 dsh.bundle + locale + profile bundles；删重复行 | `verify` → `via=bundle#15` |
+| 2026-12-15 23:55 | 新截图 → 上传（整屏，后判定含隐私） | 记为失败尝试，v0.5.2 裁剪 |
+| 2026-12-15 23:58 | ubump 0.5.1 + tag + release | release v0.5.1 |
+
+### 回退（v0.5.1）
+- 三件套：tag `v0.5.1` / release / 附件（v0.5.1 当时未挂附件 → 缺口，见 v0.5.2 的诚实缺口）
+- 回退到 v0.5.0：`git checkout v0.5.0`；或者恢复 `~/.dsh/profiles/desktop` 备份。
+
+---
+
+## v0.5.0 — 2026-12-15（首个公开版本：技能 MCP 管理）
+
+### Added
+- 改名「技能 MCP 管理」并重做 UI：四页签（技能 / MCP / 规则 / 发现）。
+  证据：`node tools/verify-ui.mjs` → pass=27 fail=0；改为 4 个 tab、两个入口 label 一致。
+  原因：旧版「三域治理台」只有只读清单，无发现页与安装卸载。
+  影响：所有使用者的默认面板更名。
+- 技能 / MCP：发现、分类、搜索、安装、卸载；内置 / 第三方分区；48×48 图标平铺卡片。
+  证据：实机验证 安装 Filesystem MCP → 注册 `mcp__filesystem__*` → 卸载 → patch 逐字节恢复。
+  原因：满足「技能与 MCP 可发现、可分类、可安装、可卸载」。
+  影响：写入 profile cordis.patch.yml（先备份 + WAL + 回读）。
+- 规则只读页：`rules.json` 条目展示，无写入口。
+  证据：`plugin/client.js` 的 RulesPane 无 mutation 入口。
+  原因：用户明确规则只读。
+  影响：规则仍由 rule.mjs 命令行管理。
+- 面板 15 秒静默刷新 + 窗口聚焦刷新。
+  证据：`plugin/client.js` load(silent) 与定时器。
+  原因：新写入的技能/市场安装不出现，需要手动刷新。
+  影响：无。
+- 适配 DSH 0.3.0-rc.2（Windows 11 实测）。
+  证据：本机 desktop profile 实测。
+  原因：兼容性要求。
+  影响：仅声明 0.3.0-rc.2 实测，其他未测。
+
+### Changed / Removed / Fixed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.5.0）
+- `node tools/verify-ui.mjs` → pass=27 fail=0
+- `node verify.mjs --profile desktop` → ok=11 / manual=1 / broken=1（既有 evidence 缺 zstdPath）/ pending=0
+- `node --test test/*.test.mjs` → 111/112（同一既有失败）
+
+### 时间线（v0.5.0）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-15 13:00 | 重写 `plugin/client.js` 四页签 UI | verify-ui 27/27 |
+| 2026-12-15 15:37 | 改名 + 首次发布到 GitHub | v0.5.0 release |
+
+### 回退（v0.5.0）
+- 首个公开版本；回退到此前不存在公开版本。源码 `git checkout v0.5.0`。
