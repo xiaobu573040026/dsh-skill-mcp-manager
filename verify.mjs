@@ -18,8 +18,18 @@ const base = profileDir(profArg);
 const checks = [];
 const add = (name, state, detail) => checks.push({ name, state, detail });
 
-const rows = parsePatch(read(path.join(base, 'cordis.patch.yml')) || '').filter((e) => e.id === ROW_ID);
-add('patch-row-present', rows.length === 1 ? 'ok' : rows.length ? 'broken' : 'pend', 'count=' + rows.length + (rows.length ? ' @L' + rows[0].line : ''));
+let rows = parsePatch(read(path.join(base, 'cordis.patch.yml')) || '').filter((e) => e.id === ROW_ID);
+let rowVia = 'profile';
+if (!rows.length) {
+  try {
+    const pk = JSON.parse(read(path.join(base, 'package.json')) || '{}');
+    const bundles = (((pk.dsh || {}).profile || {}).bundles) || [];
+    const bp = path.join(base, 'node_modules', 'pstack-triad', 'cordis.patch.yml');
+    const bRows = parsePatch(read(bp) || '').filter((e) => e.id === ROW_ID);
+    if (bundles.includes('pstack-triad') && bRows.length === 1) { rows = bRows; rowVia = 'bundle#' + bundles.indexOf('pstack-triad'); }
+  } catch {}
+}
+add('patch-row-present', rows.length === 1 ? 'ok' : rows.length ? 'broken' : 'pend', 'count=' + rows.length + (rows.length ? ' @L' + rows[0].line : '') + ' via=' + rowVia);
 const prj = judgePatchRow(rows[0]);
 add('patch-row-declares-package', prj.status, prj.detail);
 

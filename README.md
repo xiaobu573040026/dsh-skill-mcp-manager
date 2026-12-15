@@ -22,6 +22,8 @@ DSH（DeepSeekRuntime）的 **技能 / MCP / 规则** 统一管理器。0.5.0 �
 面板每 15 秒静默刷新（页面隐藏时跳过），窗口重新聚焦时也会刷新。
 更多设计细节与数据契约见 [DESIGN.md](DESIGN.md)。
 
+在 DSH「插件」页作为组合包（bundle）显示：包的 `dsh.bundle.patch` 指向 `cordis.patch.yml`，locale 里提供中文标题「技能 MCP 管理」。安装后无需手工编辑 profile（install.mjs 会写入依赖并处理组合包/补丁）。
+
 ## 安装 / 卸载
 
 在仓库根目录执行（`install.mjs` 默认 **dry-run**，只有 `--apply` 才落盘）：

@@ -18,7 +18,12 @@ if (patchTxt == null) { console.error('no cordis.patch.yml in ' + base); process
 const pkgTxt = read(pkgPath);
 const pkg = JSON.parse(pkgTxt);
 const entries = parsePatch(patchTxt);
-const already = entries.filter((e) => e.id === ROW_ID);
+const alreadyProfile = entries.filter((e) => e.id === ROW_ID);
+const profBundles = (((pkg.dsh || {}).profile || {}).bundles) || [];
+const bundleEnabled = profBundles.includes('pstack-triad');
+const bundleRows = bundleEnabled ? parsePatch(read(path.join(PKG_DIR, 'cordis.patch.yml')) || '').filter((e) => e.id === ROW_ID) : [];
+const already = bundleEnabled && bundleRows.length === 1 ? bundleRows : alreadyProfile;
+if (bundleEnabled) console.log('NOTE  pstack-triad 已作为组合包启用（dsh.profile.bundles）—— 行由包内 cordis.patch.yml 提供，不再往 profile 写行');
 const depAlready = !!(pkg.dependencies && pkg.dependencies['pstack-triad']);
 
 const plan = [];
@@ -75,7 +80,8 @@ try {
 
   // 回读校验
   const rt = read(patchPath);
-  const rtEntries = parsePatch(rt).filter((e) => e.id === ROW_ID);
+  let rtEntries = parsePatch(rt).filter((e) => e.id === ROW_ID);
+  if (!rtEntries.length && bundleEnabled) rtEntries = bundleRows;
   if (rtEntries.length !== 1) throw new Error('verify failed: row count = ' + rtEntries.length);
   const rp = JSON.parse(read(pkgPath));
   if (!rp.dependencies || !rp.dependencies['pstack-triad']) throw new Error('verify failed: dependency missing');
