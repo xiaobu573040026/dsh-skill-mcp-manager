@@ -334,6 +334,7 @@ window.__ModuleLoader__.load({
       if (origin !== 'third-party') sections.push({ id: 'builtin', title: '内置 MCP', note: 'DSH 或官方插件自带', items: builtin });
       if (origin !== 'builtin') sections.push({ id: 'third-party', title: '第三方 MCP', note: '由 profile 的 cordis.patch.yml 提供', items: third });
       return h('div', null,
+        h('div', { style: { padding: '0 24px 6px' } }, h(Btn, { onClick: p.onImport }, '＋ 导入其他 Agent 的 MCP')),
         h(Toolbar, { q: q, onQ: setQ, origin: origin, onOrigin: setOrigin, category: category, onCategory: setCategory, categories: cats, placeholder: '搜索 MCP 名称、命令或来源…' }),
         h('div', { className: 'scm-banner' }, 'MCP 服务器来自各 profile 的 cordis.patch.yml；安装 / 卸载请到「发现」页操作。'),
         list.length === 0 ? h(Empty, { title: '没有匹配的 MCP', hint: '当前没有 MCP 服务器，或筛选条件过滤掉了全部结果。' }) : sections.map(function (sec) {
@@ -548,6 +549,7 @@ window.__ModuleLoader__.load({
       var cfs = useState(null); var confirmBox = cfs[0], setConfirmBox = cfs[1];
       var tts = useState([]); var toasts = tts[0], setToasts = tts[1];
       var sbs = useState(null); var skillBox = sbs[0], setSkillBox = sbs[1];
+      var ibs = useState(null); var importBox = ibs[0], setImportBox = ibs[1];
 
       function toast(tone, text) {
         var id = String(Date.now()) + '-' + String(Math.random());
@@ -615,6 +617,16 @@ window.__ModuleLoader__.load({
             .catch(function (e) { toast('bad', '失败：' + String((e && e.message) || e)); });
         }
       }
+      function openMcpImport() {
+        getJson(PREFIX + '/import/mcp')
+          .then(function (j) { setImportBox(j); })
+          .catch(function (e) { toast('bad', '读取失败：' + String((e && e.message) || e)); });
+      }
+      function doImportMcp(sv) {
+        postJson('/action', { op: 'mcp.add', serverName: sv.serverName, transport: sv.transport || 'stdio', command: sv.command, args: sv.args || [], env: sv.env || [] })
+          .then(function () { toast('ok', '已导入 ' + sv.serverName); load(); })
+          .catch(function (e) { toast('bad', '导入失败：' + String((e && e.message) || e)); });
+      }
       function openNewSkill() { setSkillBox({ mode: 'new', name: '', description: '', body: '' }); }
       function openEditSkill(it) {
         if (!it || !it.path) return;
@@ -653,7 +665,7 @@ window.__ModuleLoader__.load({
       var body = null;
       if (!data) body = busy ? h(Empty, { title: '正在扫描…', hint: '读取技能 / MCP / 规则清单' }) : h(Empty, { title: '没有数据', hint: err || '点右上角「刷新」重试' });
       else if (tab === 'skills') body = h(SkillsPane, { data: data, onDetail: openDetail, onUninstall: askUninstall, onToggle: doToggle, onNew: openNewSkill });
-      else if (tab === 'mcp') body = h(McpPane, { data: data, onDetail: openDetail, onUninstall: askUninstall, onToggle: doToggle });
+      else if (tab === 'mcp') body = h(McpPane, { data: data, onDetail: openDetail, onUninstall: askUninstall, onToggle: doToggle, onImport: openMcpImport });
       else if (tab === 'rules') body = h(RulesPane, { data: data });
       else body = h(DiscoverPane, { data: data, onInstalled: load, toast: toast });
 
@@ -689,6 +701,24 @@ window.__ModuleLoader__.load({
                 h('textarea', { rows: 8, placeholder: '正文（Markdown）', value: skillBox.body, onChange: function (e) { setSkillBox(Object.assign({}, skillBox, { body: e.target.value })); }, style: { width: '100%' } }))
             : h('textarea', { rows: 18, value: skillBox.content, onChange: function (e) { setSkillBox(Object.assign({}, skillBox, { content: e.target.value })); }, style: { width: '100%' } })
         ) : null,
+        importBox ? h(Modal, { open: true, title: '导入其他 Agent 的 MCP', onClose: function () { setImportBox(null); },
+          footer: [h(Btn, { key: 'c', onClick: function () { setImportBox(null); } }, '关闭')] },
+          h('div', null,
+            (importBox.sources || []).length === 0 ? h('div', null, '没找到其他 Agent 的 MCP 配置文件。') : null,
+            (importBox.sources || []).map(function (src, i) {
+              return h('div', { key: src.id + i, style: { marginBottom: '10px' } },
+                h('div', null, h('b', null, src.label + ' · ' + src.scope)),
+                h('div', { className: 'scm-note' }, src.file),
+                src.error ? h('div', null, '解析失败：' + src.error) : null,
+                (src.servers || []).map(function (sv, j) {
+                  return h('div', { key: sv.serverName + j, style: { display: 'flex', gap: '8px', alignItems: 'center', padding: '4px 0' } },
+                    h('span', { style: { flex: '1 1 auto' } }, sv.serverName + ' — ' + sv.command + (sv.args && sv.args.length ? ' ' + sv.args.join(' ') : '')),
+                    h(Btn, { onClick: function () { doImportMcp(sv); } }, '导入'));
+                }),
+                (src.skipped || []).map(function (sk, j) {
+                  return h('div', { key: 'sk' + j, className: 'scm-note' }, '跳过：' + sk.name + '（' + sk.reason + '）');
+                }));
+            }))) : null,
         h(Modal, { open: !!confirmBox, title: confirmBox ? (confirmBox.action === 'skill-delete' ? ('删除 ' + confirmBox.name) : ('卸载 ' + confirmBox.name)) : '确认', onClose: function () { setConfirmBox(null); },
           footer: [
             h(Btn, { key: 'c', onClick: function () { setConfirmBox(null); } }, '取消'),

@@ -5,6 +5,32 @@
 
 ---
 
+## v0.7.0 — 2026-12-16（MCP 导入：14 个 Agent 配置来源）
+
+### Added
+- 新增 `lib/mcp-import.mjs`（`scanMcpImports`）+ `GET /import/mcp` + MCP 页签的「＋ 导入其他 Agent 的 MCP」按钮与弹窗：列出检测到的其他 Agent 配置，一键 `mcp.add` 导入。
+  证据：`lib/mcp-import.mjs`；`plugin/api.js` 的 `/import/mcp`；`plugin/client.js` 的 openMcpImport/doImportMcp；`test/mcp-import.test.mjs` 6 pass。
+  原因：竞品（j62268781-alt、free-lzj/dsh-agent-import）支持从外部配置导入 MCP；本插件此前只能从「发现」市场安装。
+  影响：14 个来源（claude/cursor/gemini/opencode/kimi/qoder/qwen/continue/vscode/windsurf/zed/crush/mimocode/antigravity）；只支持 stdio，URL 型服务器显示为「跳过」；解析容错（注释/尾逗号/坏 JSON 进 error 字段）。
+
+### Changed / Fixed / Removed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.7.0）
+- `node --test test/*.test.mjs` → tests 134 / pass 134 / fail 0 / skipped 1（含新增 mcp-import 6 条）
+- `node tools/verify-ui.mjs` → pass=29 fail=0
+
+### 时间线（v0.7.0）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 02:00 | 读竞品 j62268781-alt 的 import/sources.js（26 来源） | 采纳其中 14 个 JSON 来源 |
+| 2026-12-16 02:05 | 写 mcp-import.mjs + 测试 + API + UI | `test/mcp-import.test.mjs` 6 pass |
+
+### 回退（v0.7.0）
+- 回退到 v0.6.0：`git checkout v0.6.0`
+
+---
+
 ## v0.6.0 — 2026-12-16（技能 CRUD：新建/编辑/删除）
 
 ### Added

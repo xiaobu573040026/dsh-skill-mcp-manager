@@ -17,6 +17,7 @@ import { skillMeta, mcpMeta, hostSkillDescription } from '../lib/ui-meta.mjs';
 import { listInstalled } from '../lib/market.mjs';
 import { loadRules, renderRules } from './index.js';
 import { runAction, listBackups } from '../lib/actions.mjs';
+import { scanMcpImports } from '../lib/mcp-import.mjs';
 import { auditCost, diffBaseline, writeBaseline, planBackupPrune } from '../lib/audit.mjs';
 
 export const PREFIX = '/pstack-triad/api';
@@ -259,6 +260,11 @@ export function mountApi(webServer, opts) {
       const content = fs.readFileSync(abs, 'utf8');
       sendJson(res, 200, { ok: true, path: abs, content });
     } catch (error) { sendJson(res, 400, { ok: false, error: String((error && error.message) || error) }); }
+  });
+  /* 扫描其他 Agent 的 MCP 配置（只读，返回可导入的 stdio 服务器）。 */
+  mount('/import/mcp', async (req, res) => {
+    try { sendJson(res, 200, scanMcpImports({ home: os.homedir(), project: process.cwd() })); }
+    catch (error) { sendJson(res, 400, { ok: false, error: String((error && error.message) || error) }); }
   });
   mount('/events', async (req, res) => {
     const url = new URL(String(req.url || '/'), 'http://127.0.0.1');
