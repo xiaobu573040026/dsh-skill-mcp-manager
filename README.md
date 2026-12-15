@@ -5,7 +5,7 @@ DSH（DeepSeekRuntime）的 **技能 / MCP / 规则** 统一管理器。0.5.0 �
 > 只读优先的清单器 + 受控写入器。不造第四个注册表：**MCP 和 skill 都是 loader 行**，
 > 管理器只做「发现 → 分类 → 校验 → 受控写入 → 回读证明」。
 
-![界面预览](preview/ui-dark.png)
+![界面预览](preview/ui-light.png)
 
 ## 功能
 
