@@ -1,0 +1,178 @@
+{
+ "version": 1,
+ "updatedAt": "2026-12-10",
+ "note": "内置精选清单。全部条目已用真实 npm registry / MCP 官方 registry 核验存在，不是示意数据。",
+ "mcp": [
+  {
+   "id": "filesystem",
+   "title": "Filesystem（官方）",
+   "description": "本地文件读写与检索。必须给至少一个允许目录，否则 server 直接拒绝启动。",
+   "pkg": "@modelcontextprotocol/server-filesystem",
+   "version": "2.4.2",
+   "args": [
+    "${allowDir}"
+   ],
+   "requires": [
+    {
+     "name": "allowDir",
+     "prompt": "允许访问的目录（绝对路径）",
+     "example": "C:/Users/me/Documents"
+    }
+   ],
+   "homepage": "https://github.com/modelcontextprotocol/servers"
+  },
+  {
+   "id": "memory",
+   "title": "Memory（官方）",
+   "description": "基于知识图谱的持久记忆，适合跨会话记住事实与关系。",
+   "pkg": "@modelcontextprotocol/server-memory",
+   "version": "2.2.3",
+   "args": [],
+   "requires": [],
+   "homepage": "https://github.com/modelcontextprotocol/servers"
+  },
+  {
+   "id": "sequential-thinking",
+   "title": "Sequential Thinking（官方）",
+   "description": "把复杂问题拆成可修订的思考步骤，适合多步推理与规划。",
+   "pkg": "@modelcontextprotocol/server-sequential-thinking",
+   "version": "2.2.1",
+   "args": [],
+   "requires": [],
+   "homepage": "https://github.com/modelcontextprotocol/servers"
+  },
+  {
+   "id": "everything",
+   "title": "Everything（官方测试用）",
+   "description": "MCP 协议全特性演示 server（prompts/resources/tools 全有），用来验证客户端是否接对。",
+   "pkg": "@modelcontextprotocol/server-everything",
+   "version": "2.4.1",
+   "args": [],
+   "requires": [],
+   "homepage": "https://github.com/modelcontextprotocol/servers"
+  },
+  {
+   "id": "agent-infra-filesystem",
+   "title": "Agent Infra Filesystem（字节）",
+   "description": "另一实现的文件系统 server，支持 sse / streamable-http，这里只装 stdio。",
+   "pkg": "@agent-infra/mcp-server-filesystem",
+   "version": "1.2.29",
+   "args": [
+    "--allowed-directories=${allowDir}"
+   ],
+   "requires": [
+    {
+     "name": "allowDir",
+     "prompt": "允许访问的目录（逗号分隔可多个）",
+     "example": "C:/Users/me/work"
+    }
+   ],
+   "homepage": "https://github.com/bytedance/UI-TARS-desktop"
+  },
+  {
+   "id": "github",
+   "title": "GitHub（官方）",
+   "description": "读写 issue / PR / 仓库内容。需要 GITHUB_PERSONAL_ACCESS_TOKEN。",
+   "pkg": "@modelcontextprotocol/server-github",
+   "version": "2025.4.8",
+   "args": [],
+   "requires": [
+    {
+     "name": "GITHUB_PERSONAL_ACCESS_TOKEN",
+     "prompt": "GitHub PAT（只写环境变量名，值不进台账）",
+     "env": true
+    }
+   ],
+   "homepage": "https://github.com/modelcontextprotocol/servers"
+  },
+  {
+   "id": "chrome-devtools",
+   "title": "Chrome DevTools",
+   "description": "驱动 Chrome 做性能追踪、网络分析、截图与 DOM 检查。",
+   "pkg": "chrome-devtools-mcp",
+   "version": "1.16.0",
+   "args": [],
+   "requires": [],
+   "homepage": "https://github.com/ChromeDevTools/chrome-devtools-mcp"
+  }
+ ],
+ "skill": [
+  {
+   "id": "file-safety",
+   "title": "安全改文件",
+   "description": "改任何已存在的文件前先留备份，用 tmp + 回读断言 + rename 替换，绝不在原地清空重写。",
+   "version": "1.0.0",
+   "files": [
+    {
+     "path": "SKILL.md",
+     "content": "---\nname: file-safety\ndescription: 改已存在的文件时先备份、再原子替换、写完回读断言。用于任何\"改配置/改源码/批量替换\"场景，尤其是没有版本控制的文件。\n---\n\n# 安全改文件\n\n## 三条硬规则\n\n1. **先备份再动**：`cp <file> <file>.bak-<stamp>`。没有备份的写入等于没有撤销。\n2. **不要在原地清空重写**：`open(p, \"w\")` 会先截断，参数错一次就丢内容。正确做法是写 `p + \".tmp\"` → 回读断言关键片段还在 → `rename(tmp, p)`。\n3. **写后回读断言**：读回来检查「必须存在的片段」（函数名、配置键、managed 标记）。断言失败就删 tmp 并从备份还原，不留半截文件。\n\n## 什么时候用\n\n- 改 `cordis.patch.yml`、`rules.json`、`package.json` 这类结构化配置\n- 批量正则替换（先 dry-run 看命中，再落盘）\n- 任何\"我只有一份\"的文件\n\n## 反面教材\n\n`io.open(p, \"w\", encoding=\"utf-8\", newline=\"\\n\")` 参数非法抛 `ValueError` —— 但 `open` 已经先截断了文件，63 行变 24 行，内容凭空消失。一次参数错 = 一次数据丢失。\n"
+    }
+   ]
+  },
+  {
+   "id": "commit-message",
+   "title": "写 commit message",
+   "description": "按仓库既有风格写 commit message：先查最近 20 条，再决定语气与结构，不硬套 conventional commits。",
+   "version": "1.0.0",
+   "files": [
+    {
+     "path": "SKILL.md",
+     "content": "---\nname: commit-message\ndescription: 生成 commit message 前先读 git log 判断仓库风格，再用同样风格写。用户说\"提交\"\"写个 commit\"\"整理成一次提交\"时用。\n---\n\n# 写 commit message\n\n## 步骤\n\n1. `git log --oneline -20` 看风格：是 `feat(scope): xxx` 还是「修 xxx」还是纯中文句子。\n2. `git diff --stat` 与 `git diff` 看实际改了什么 —— 不要凭记忆写。\n3. 用仓库既有风格写，一行标题 +（必要时）空行 + 正文解释「为什么」，不解释「改了什么」（diff 已经说了）。\n\n## 判断标准\n\n- 标题能让人不点开就知道影响面。\n- 正文写清动机与副作用，尤其是「看起来奇怪的写法」为什么必须那样。\n- 一次提交只做一件事；混了两件事就拆。\n\n## 不要\n\n- 不要硬套 conventional commits（仓库不用就别用）。\n- 不要写「update code」「fix bug」这种零信息标题。\n- 不要在 message 里写「由 AI 生成」。\n"
+    }
+   ]
+  },
+  {
+   "id": "diff-review",
+   "title": "审自己的 diff",
+   "description": "提交/交付前审自己的改动：找删掉的断言、被吃掉的引号、没跑过的分支、写死的路径。",
+   "version": "1.0.0",
+   "files": [
+    {
+     "path": "SKILL.md",
+     "content": "---\nname: diff-review\ndescription: 交付前用 git diff 审自己的改动，专找\"看起来对但会炸\"的四类问题：被删的断言、字符串替换吃掉引号/括号、没执行到的分支、写死的绝对路径。\n---\n\n# 审自己的 diff\n\n## 四类高频问题\n\n1. **被删掉的断言**：替换大段代码时，`assert`/`if (!x) throw` 常被一起吃掉。逐条 diff 里 `-` 行含 `throw|assert|return` 的，确认是有意删除。\n2. **字符串替换吃掉引号或括号**：改一段嵌在引号里的句子，替换后括号不配平。改完必须 `node --check` 或让编辑器解析一遍。\n3. **没执行到的分支**：加了三态判断（rendered/empty/fallback），只测了其中两态。用日志或临时断言证明第三条真的走得到。\n4. **写死的绝对路径**：`C:/Users/xxx/...` 进了代码就是别人的机器上必炸。路径要么从参数来，要么从 `os.homedir()` 拼。\n\n## 顺序\n\n`git diff` 全量看一遍 → `node --check`（或语法检查）→ 跑回归 → 再看一眼 diff。\n"
+    }
+   ]
+  }
+ ],
+ "rule": [
+  {
+   "id": "reasoning-zh",
+   "title": "推理全程中文",
+   "description": "要求 reasoning 从第一个字符起就是中文，禁止先写英文草稿再翻译。",
+   "version": "1.0.0",
+   "rules": [
+    {
+     "id": "market-reasoning-zh",
+     "text": "【思考语言】reasoning 必须全程使用简体中文：从第一个字符起就是中文，禁止以 Let me / I need / The user / We should 之类英文起句，也不要先写英文草稿再翻译。代码、命令、标识符、文件名、专有名词保持原样。",
+     "enabled": true
+    }
+   ]
+  },
+  {
+   "id": "no-flattery",
+   "title": "不奉承、不预告",
+   "description": "禁止「好问题」「我这就帮您」这类填充语，直接给结论与证据。",
+   "version": "1.0.0",
+   "rules": [
+    {
+     "id": "market-no-flattery",
+     "text": "【表达纪律】不要用「好问题」「这是个很好的思路」「我这就帮您」这类填充语开头；不要预告「接下来我会…」再开始做，直接做并给结果。不确定就说不确定，并指出缺哪个信息能确定。",
+     "enabled": true
+    }
+   ]
+  },
+  {
+   "id": "verify-before-claim",
+   "title": "先验证再断言",
+   "description": "说「能用了 / 修好了」之前必须有可复现的验证输出；不能只凭代码写完就宣布完成。",
+   "version": "1.0.0",
+   "rules": [
+    {
+     "id": "market-verify-before-claim",
+     "text": "【完成判据】宣布「修好了 / 能用了 / 已生效」之前，必须先有一条可复现的验证输出（测试通过数、端点状态码、命令实际返回）。区分三种状态：代码写好了 / 测试过了 / 运行中的系统真的加载了 —— 只有第三种叫生效。宿主类系统改动后必须重启验证，并在报告里写明「未重启则未生效」。",
+     "enabled": true
+    }
+   ]
+  }
+ ]
+}

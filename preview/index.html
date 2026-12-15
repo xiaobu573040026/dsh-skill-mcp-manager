@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>pstack-triad 面板预览</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+  html,body{margin:0;height:100%}
+  .pv-page{height:100%;box-sizing:border-box;padding:18px 20px 14px;font-family:system-ui,"Segoe UI","Microsoft YaHei",sans-serif;
+    --pt-mono:ui-monospace,"Cascadia Mono",Consolas,monospace;
+    background:#f4f5f7;color:#1b1d21;transition:background .2s,color .2s}
+  .pv-page.dark{background:#101216;color:#e7e9ee;color-scheme:dark}
+  .pv-head{display:flex;align-items:center;gap:12px;max-width:1120px;margin:0 auto 16px}
+  .pv-head h1{font-size:15px;margin:0;font-weight:650;letter-spacing:.2px}
+  .pv-head .sub{font-family:var(--pt-mono);font-size:11px;opacity:.6}
+  .pv-head .sp{flex:1}
+  .pv-tog{border:1px solid color-mix(in oklab,currentColor 22%,transparent);background:color-mix(in oklab,currentColor 6%,transparent);
+    color:inherit;font:inherit;font-size:12px;padding:5px 12px;border-radius:8px;cursor:pointer}
+  .pv-page.dark .pv-stage{background:#15171c;color:#e6e8ee}
+  .pv-page:not(.dark) .pv-stage{background:#fff;color:#16181d;color-scheme:light}
+  .pv-stage{position:relative;max-width:1120px;margin:0 auto;height:calc(100vh - 132px);min-height:560px;border:1px solid color-mix(in oklab,currentColor 16%,transparent);
+    border-radius:16px;overflow:hidden;background:Canvas;color:CanvasText;box-shadow:0 12px 36px rgba(0,0,0,.12)}
+  .pv-note{max-width:1120px;margin:14px auto 0;font-size:11.5px;opacity:.62;line-height:1.7}
+  .pv-note code{font-family:var(--pt-mono);font-size:11px;opacity:.9}
+  .pv-wrap{display:flex;flex-direction:column;height:100%}
+  .pt-root{flex:1;min-height:0}
+</style>
+</head><body>
+<div class="pv-page dark" id="page">
+  <div class="pv-head">
+    <h1>pstack-triad · 左侧栏面板</h1>
+    <span class="sub">plugin/client.js 静态预览（mock 数据）</span>
+    <span class="sp"></span>
+    <button class="pv-tog" id="tg">切换 深色 / 浅色</button>
+  </div>
+  <div class="pv-stage"><div class="pv-wrap" id="app"></div></div>
+  <p class="pv-note">本页只加载 <code>theme.css</code>（从 client.js 的 <code>var CSS = [...]</code> 用 <code>new Function</code> 安全 eval 出的 87 条规则 / 9,762 字符），结构与 class 与真实面板一致：<code>.pt-root .pt-top .pt-body .pt-nav .pt-main .pt-sec .pt-stats .pt-card .pt-row .pt-sw .pt-badge .pt-modal .pt-toasts</code>。配色全部由 <code>color-mix(in oklab,currentColor …)</code> 从 <code>currentColor</code> 派生，因此深浅色只需换页面前景色。数据是假的，交互是假的。</p>
+</div>
+<script>
+const esc = (s) => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+const S = {
+  rules: { enabled: 2, bytes: 471, order: 10000, items: [
+    { id: "workspace-only", on: true,  title: "工作区约束", meta: "不得写到工作区之外 · /^\\s*工作区/ · 2 行" },
+    { id: "report-density", on: true,  title: "汇报密度", meta: "数据先给结论再给证据 · 3 行" },
+    { id: "legacy-adr",     on: false, title: "旧 ADR 草稿", meta: "历史遗留，已停用 · 7 行" }
+  ]},
+  mcp: { items: [
+    { name: "probe", prov: "stdio", cmd: "npx -y probe-mcp", on: true,  ok: true,  badge: ["ok", "running"] },
+    { name: "vscode", prov: "loader", cmd: "@deepseek-ai/dsh-mcp-client", on: true, ok: true, badge: ["ok", "ready"] },
+    { name: "legacy-fs", prov: "loader", cmd: "dsh-mcp-files", on: false, ok: false, badge: ["warn", "disabled"] }
+  ]},
+  skills: { items: [
+    { name: "diagnose-windows-sandbox-acl", prov: "host-bundle", on: true, badge: ["dim", "virtual"] },
+    { name: "hindsight-coding-agent", prov: "host-bundle", on: true, badge: ["dim", "virtual"] },
+    { name: "office-xlsx", prov: "pstack-triad", on: true, badge: ["ok", "local"] }
+  ]}
+};
+const dot = (t) => `<i class="pt-dot ${t}"></i>`;
+const badge = (t, s) => `<span class="pt-badge ${t}">${esc(s)}</span>`;
+const sw = (on) => `<button class="pt-sw" data-on="${on ? 1 : 0}" aria-label="toggle"><i></i></button>`;
+const stat = (k, v, u) => `<div class="pt-stat"><div class="k">${esc(k)}</div><div class="v">${esc(v)}${u ? `<span class="u">${esc(u)}</span>` : ""}</div></div>`;
+function row(o) {
+  return `<div class="pt-row">`
+    + (o.dot ? dot(o.dot) : sw(o.on))
+    + `<div class="grow"><div class="pt-title">${esc(o.title)}${o.badge ? " " + badge(o.badge[0], o.badge[1]) : ""}</div>`
+    + `<div class="pt-meta">${esc(o.meta)}</div></div>`
+    + `<div class="pt-acts">${(o.acts || []).map((a) => `<button class="pt-btn ${a[0]}">${esc(a[1])}</button>`).join("")}</div>`
+    + `</div>`;
+}
+if (location.hash === "#light") document.getElementById("page").classList.remove("dark");
+const nav = [["规则", 3, true], ["技能", 3, false], ["MCP", 3, false], ["插件", 1, false], ["备份", 6, false]];
+const html = `
+  <div class="pt-root">
+    <div class="pt-top">
+      <i class="pt-logo"></i>
+      <div class="pt-brand"><b>pstack-triad</b><span>RULES · SKILLS · MCP</span></div>
+      <div class="pt-grow"></div>
+      <span class="pt-spin"></span>
+      <button class="pt-btn ghost">重新扫描</button>
+    </div>
+    <div class="pt-body">
+      <div class="pt-nav">
+        ${nav.map((n) => `<div class="pt-navitem${n[2] ? " on" : ""}">${esc(n[0])}<span class="n">${n[1]}</span></div>`).join("")}
+      </div>
+      <div class="pt-main">
+        <div class="pt-sec">
+          <div class="pt-sech"><h3>规则</h3><span class="hint">注入 system prompt · 本轮渲染 471 字节</span></div>
+          <div class="pt-stats">
+            ${stat("启用", S.rules.enabled, "条")}
+            ${stat("渲染", S.rules.bytes, "B")}
+            ${stat("order", S.rules.order, "")}
+          </div>
+          <div class="pt-card">
+            <div class="pt-cardh"><b>rules.json</b>${badge("dim", ".pstack-triad/")}<div class="pt-grow"></div><button class="pt-btn ghost">新增</button></div>
+            <div class="pt-list">
+              ${S.rules.items.map((r) => row({ on: r.on, title: r.title, meta: r.meta, badge: r.on ? ["ok", "启用"] : ["dim", "停用"], acts: [["ghost", "编辑"], ["danger", "删除"]] })).join("")}
+            </div>
+          </div>
+          <div class="pt-sech"><h3>MCP</h3><span class="hint">同源写入 · 字节级 round-trip</span></div>
+          <div class="pt-card">
+            <div class="pt-cardh"><b>cordis.patch.yml</b>${badge("ok", "9 条 loader")}<div class="pt-grow"></div><button class="pt-btn primary">写入</button></div>
+            <div class="pt-list">
+              ${S.mcp.items.map((m) => row({ dot: m.ok ? "ok" : "warn", title: m.name, meta: m.prov + " · " + m.cmd, badge: m.badge, acts: [["ghost", "探活"], ["danger", "移除"]] })).join("")}
+            </div>
+          </div>
+          <div class="pt-sech"><h3>技能</h3><span class="hint">provider 来源可见</span></div>
+          <div class="pt-card"><div class="pt-list">
+            ${S.skills.items.map((s) => row({ dot: "ok", title: s.name, meta: s.prov, badge: s.badge, acts: [["ghost", "定位"]] })).join("")}
+          </div></div>
+          <div class="pt-sech"><h3>最近一次 action</h3><span class="hint">mcp.add → 备份 → 回读证明</span></div>
+          <pre class="pt-pre">POST /pstack-triad/api/action  {"action":"mcp.add","name":"probe"}
+→ 200  { ok:true, backup:"patch.bak-2026-12-10T02-05-40-985Z", readback:{ mcp:3, bytes:263 } }</pre>
+          <div class="pt-bar"><i style="width:72%"></i></div>
+          <div class="pt-empty"><b>没有冲突</b>跨 profile 同名、loader 多实例、bundlePatch 缺失 —— 全部检查通过</div>
+        </div>
+      </div>
+    </div>
+  </div>
+`;
+document.getElementById("app").innerHTML = html;
+const toasts = document.createElement("div");
+toasts.className = "pt-toasts";
+toasts.style.position = "absolute";
+toasts.style.right = "14px";
+toasts.style.bottom = "14px";
+toasts.innerHTML = `<div class="pt-toast ok">${dot("ok")}mcp.add 已写入并回读</div><div class="pt-toast bad">${dot("bad")}skill.add 被 precheck 拒绝（缺 SKILL.md）</div>`;
+document.querySelector(".pv-stage").appendChild(toasts);
+const modal = document.createElement("div");
+modal.className = "pt-modal";
+modal.style.display = "none";
+modal.innerHTML = `<div class="pt-sheet"><div class="pt-sheeth"><b>移除 MCP：legacy-fs</b><div class="pt-grow" style="flex:1"></div>${badge("warn", "危险")}</div>`
+  + `<div class="pt-sheetb"><div class="pt-field"><label>要删除的 loader 行</label><input class="pt-in" value="legacy-fs" readonly></div>`
+  + `<p class="pt-meta">将从 cordis.patch.yml 删除该条目，先备份，再回读断言。删除后不可通过本面板撤销，但可从「备份」页还原。</p></div>`
+  + `<div class="pt-sheetf"><button class="pt-btn ghost" data-x="1">取消</button><button class="pt-btn danger" data-x="1">确认移除</button></div></div>`;
+document.querySelector(".pv-page").appendChild(modal);
+modal.addEventListener("click", (e) => {
+  if (e.target === modal || e.target.dataset.x) modal.style.display = "none";
+});
+document.addEventListener("click", (e) => {
+  const b = e.target.closest(".pt-sw");
+  if (b) b.dataset.on = b.dataset.on === "1" ? "0" : "1";
+  if (e.target.closest(".pt-btn.danger")) { modal.style.display = "flex"; }
+});
+if (location.hash === "#modal") { modal.style.display = "flex"; }
+document.getElementById("tg").addEventListener("click", () => {
+  document.getElementById("page").classList.toggle("dark");
+});
+</script>
+</body></html>

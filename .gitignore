@@ -1,0 +1,6 @@
+node_modules/
+.pstack-triad/
+*.bak
+*.bak-pstack-triad-*
+.DS_Store
+Thumbs.db

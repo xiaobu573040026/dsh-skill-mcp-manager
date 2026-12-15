@@ -1,0 +1,664 @@
+/**
+ * pstack-triad — 「技能 MCP 管理」客户端 UI（v0.5.0）
+ *
+ * 形态：轻量客户端插件（不打包、无构建链）。require('react') + inject ['slots']。
+ * 两个入口：conversation.view（会话顶部的「技能 MCP 管理」页签）与 settings.section（设置页卡片）。
+ * 数据只来自宿主同源路由 /pstack-triad/api：/state（技能/MCP/规则/台账）、/market（发现）、/market/plan|do（安装/卸载）。
+ * 规则页是只读视图：本页不提供任何写入入口。
+ * 任何一步失败只 console.warn / 页面内提示，绝不阻断宿主 UI。
+ */
+window.__ModuleLoader__.load({
+  id: 'pstack-triad-rules',
+  factory: function (require) {
+    var React = require('react');
+    var h = React.createElement;
+    var useState = React.useState, useEffect = React.useEffect, useMemo = React.useMemo, useCallback = React.useCallback, useRef = React.useRef;
+    var PREFIX = '/pstack-triad/api';
+    var STYLE_ID = 'pstack-triad-style';
+
+    function warn(m) { try { console.warn('[pstack-triad] ' + m); } catch (e) { void e; } }
+
+    function getJson(url) {
+      return fetch(url, { headers: { accept: 'application/json' }, cache: 'no-store', credentials: 'same-origin' })
+        .then(function (r) {
+          return r.json().then(function (j) {
+            if (r.ok || (j && j.ok === true)) return j;
+            var e = new Error((j && (j.error || j.message)) || ('HTTP ' + r.status));
+            e.data = j;
+            throw e;
+          }, function () { throw new Error('HTTP ' + r.status + '（响应不是 JSON）'); });
+        });
+    }
+
+    function postJson(pathname, body) {
+      return fetch(PREFIX + pathname, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        credentials: 'same-origin',
+        cache: 'no-store',
+        body: JSON.stringify(body || {}),
+      }).then(function (r) {
+        return r.json().then(function (j) {
+          if (r.ok || (j && j.ok === true)) return j;
+          var e = new Error((j && (j.error || j.message)) || ('HTTP ' + r.status));
+          e.data = j;
+          throw e;
+        }, function () { throw new Error('HTTP ' + r.status + '（响应不是 JSON）'); });
+      });
+    }
+
+    /* ------------------------------------------------------------------ 样式 */
+    var CSS = [
+      '.scm-root{display:flex;flex-direction:column;height:100%;min-height:0;box-sizing:border-box;color:var(--dsw-alias-label-primary,inherit);font-family:var(--dsh-font-family-text,inherit);font-size:14px;line-height:1.55}',
+      '.scm-root *{box-sizing:border-box}',
+      '.scm-head{display:flex;align-items:center;gap:12px;padding:16px 24px 10px;flex:none}',
+      '.scm-brand-icon{width:38px;height:38px;flex:none;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;line-height:1;background:color-mix(in srgb,var(--dsw-alias-button-primary-fill,#4c6ef5) 14%,transparent)}',
+      '.scm-title{margin:0;font-size:18px;font-weight:650;line-height:1.3;letter-spacing:.1px}',
+      '.scm-sub{font-size:12px;color:var(--dsw-alias-label-tertiary,var(--dsw-alias-label-secondary,rgba(127,127,127,.85)))}',
+      '.scm-head-actions{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}',
+      '.scm-stat{font-size:12px;padding:3px 9px;border-radius:999px;background:color-mix(in srgb,currentColor 6%,transparent);color:var(--dsw-alias-label-secondary,inherit);white-space:nowrap}',
+      '.scm-tabs{display:flex;gap:4px;padding:0 24px;border-bottom:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.16));flex:none;flex-wrap:wrap}',
+      '.scm-tab{position:relative;border:0;background:transparent;color:var(--dsw-alias-label-secondary,inherit);font:inherit;font-size:14px;padding:9px 12px;cursor:pointer;border-radius:8px 8px 0 0;display:inline-flex;align-items:center;gap:6px}',
+      '.scm-tab:hover{background:var(--dsw-alias-interactive-bg-hover,color-mix(in srgb,currentColor 6%,transparent))}',
+      '.scm-tab.on{color:var(--dsw-alias-label-primary,inherit);font-weight:650}',
+      '.scm-tab.on::after{content:"";position:absolute;left:10px;right:10px;bottom:-1px;height:2px;border-radius:2px;background:var(--dsw-alias-button-primary-fill,#4c6ef5)}',
+      '.scm-tab-count{font-size:11px;padding:0 6px;border-radius:999px;background:color-mix(in srgb,currentColor 8%,transparent)}',
+      '.scm-main{flex:1;min-height:0;overflow-y:auto;padding:18px 24px 42px}',
+      '.scm-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}',
+      '.scm-search{position:relative;flex:1;min-width:190px;max-width:420px}',
+      '.scm-search input{width:100%;height:36px;border-radius:10px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.2));background:var(--dsw-alias-bg-layer-1,color-mix(in srgb,currentColor 3%,transparent));color:inherit;padding:0 12px 0 32px;font:inherit;font-size:13px;outline:none}',
+      '.scm-search input:focus{border-color:var(--dsw-focus-ring-color,var(--dsw-alias-border-selected,#6b8afd))}',
+      '.scm-search-ico{position:absolute;left:10px;top:50%;transform:translateY(-50%);opacity:.55;font-size:13px;pointer-events:none}',
+      '.scm-seg{display:inline-flex;padding:3px;border-radius:10px;background:color-mix(in srgb,currentColor 6%,transparent);gap:2px}',
+      '.scm-seg button{border:0;background:transparent;color:var(--dsw-alias-label-secondary,inherit);font:inherit;font-size:13px;padding:5px 11px;border-radius:8px;cursor:pointer}',
+      '.scm-seg button.on{background:var(--dsw-alias-bg-layer-1,var(--dsw-alias-bg-base,#fff));color:var(--dsw-alias-label-primary,inherit);box-shadow:0 1px 2px rgba(0,0,0,.08);font-weight:650}',
+      '.scm-chips{display:flex;gap:6px;flex-wrap:wrap}',
+      '.scm-chip{border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.2));background:transparent;color:var(--dsw-alias-label-secondary,inherit);font:inherit;font-size:12px;padding:5px 10px;border-radius:999px;cursor:pointer}',
+      '.scm-chip:hover{background:var(--dsw-alias-interactive-bg-hover,color-mix(in srgb,currentColor 6%,transparent))}',
+      '.scm-chip.on{color:var(--dsw-alias-label-primary,inherit);border-color:transparent;background:color-mix(in srgb,var(--dsw-alias-button-primary-fill,#4c6ef5) 16%,transparent);font-weight:650}',
+      '.scm-section{margin-bottom:26px}',
+      '.scm-section-head{display:flex;align-items:baseline;gap:8px;margin:0 0 12px;padding:0 2px}',
+      '.scm-section-title{margin:0;font-size:14px;font-weight:650}',
+      '.scm-section-note{font-size:12px;color:var(--dsw-alias-label-tertiary,var(--dsw-alias-label-secondary,rgba(127,127,127,.85)))}',
+      '.scm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:16px}',
+      '.scm-card{background:var(--dsw-alias-card-fill,var(--dsw-alias-bg-layer-1,#fff));border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.16));border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px;min-width:0;transition:background .2s,border-color .2s;box-shadow:0 4px 12px rgba(0,0,0,.03)}',
+      '.scm-card:hover{background:var(--dsw-alias-card-fill-hover,var(--dsw-alias-interactive-bg-hover,color-mix(in srgb,currentColor 5%,transparent)))}',
+      '.scm-card-top{display:flex;align-items:center;gap:12px;min-width:0}',
+      '.scm-icontile{width:48px;height:48px;flex:none;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:24px;line-height:1;background:color-mix(in srgb,var(--dsw-alias-button-primary-fill,#4c6ef5) 10%,transparent)}',
+      '.scm-card-id{min-width:0;flex:1}',
+      '.scm-card-name{font-size:15px;font-weight:650;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.scm-card-sub{font-size:12px;color:var(--dsw-alias-label-tertiary,var(--dsw-alias-label-secondary,rgba(127,127,127,.85)));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.scm-card-desc{margin:0;font-size:13px;line-height:1.55;color:var(--dsw-alias-label-secondary,inherit);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.9em}',
+      '.scm-card-tags{display:flex;flex-wrap:wrap;gap:6px}',
+      '.scm-tag{font-size:11px;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,currentColor 7%,transparent);color:var(--dsw-alias-label-secondary,inherit);white-space:nowrap}',
+      '.scm-tag.builtin{background:color-mix(in srgb,#2f9e44 14%,transparent);color:#2f9e44}',
+      '.scm-tag.third{background:color-mix(in srgb,#4c6ef5 14%,transparent);color:#4c6ef5}',
+      '.scm-tag.off{background:color-mix(in srgb,#e5484d 14%,transparent);color:#e5484d}',
+      '.scm-card-foot{display:flex;align-items:center;gap:8px;margin-top:auto;padding-top:4px}',
+      '.scm-btn{border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.2));background:transparent;color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:12.5px;padding:5px 11px;border-radius:8px;cursor:pointer;white-space:nowrap}',
+      '.scm-btn:hover{background:var(--dsw-alias-interactive-bg-hover,color-mix(in srgb,currentColor 6%,transparent))}',
+      '.scm-btn:disabled{opacity:.45;cursor:default}',
+      '.scm-btn.primary{border-color:transparent;background:var(--dsw-alias-button-primary-fill,#4c6ef5);color:var(--dsw-alias-label-on-color,#fff)}',
+      '.scm-btn.danger{color:#e5484d;border-color:color-mix(in srgb,#e5484d 35%,transparent)}',
+      '.scm-note{margin-left:auto;font-size:11.5px;color:var(--dsw-alias-label-tertiary,var(--dsw-alias-label-secondary,rgba(127,127,127,.85)))}',
+      '.scm-empty{padding:46px 16px;text-align:center;color:var(--dsw-alias-label-secondary,inherit);font-size:13px;border:1px dashed var(--dsw-alias-border-l2,rgba(127,127,127,.22));border-radius:14px}',
+      '.scm-empty b{display:block;font-size:14px;margin-bottom:4px;color:var(--dsw-alias-label-primary,inherit)}',
+      '.scm-banner{padding:9px 12px;border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-button-primary-fill,#4c6ef5) 8%,transparent);color:var(--dsw-alias-label-secondary,inherit);font-size:12.5px;margin-bottom:14px}',
+      '.scm-rule{border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.16));border-radius:12px;margin-bottom:10px;background:var(--dsw-alias-card-fill,var(--dsw-alias-bg-layer-1,#fff));overflow:hidden}',
+      '.scm-rule summary{list-style:none;cursor:pointer;padding:12px 14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
+      '.scm-rule summary::-webkit-details-marker{display:none}',
+      '.scm-rule-title{font-size:13.5px;font-weight:650}',
+      '.scm-rule-meta{font-size:11.5px;color:var(--dsw-alias-label-tertiary,var(--dsw-alias-label-secondary,rgba(127,127,127,.85)))}',
+      '.scm-rule-text{margin:0;padding:0 14px 14px;font-family:var(--dsh-font-family-code,ui-monospace,Consolas,monospace);font-size:12px;white-space:pre-wrap;word-break:break-word;max-height:320px;overflow:auto;opacity:.92}',
+      '.scm-mask{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.36);display:flex;align-items:center;justify-content:center;padding:24px}',
+      '.scm-modal{width:min(680px,100%);max-height:min(82vh,780px);display:flex;flex-direction:column;border-radius:16px;background:var(--dsw-alias-bg-layer-1,var(--dsw-alias-bg-base,#fff));color:var(--dsw-alias-label-primary,inherit);box-shadow:0 16px 60px rgba(0,0,0,.28);border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.2))}',
+      '.scm-modal-head{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.14));font-size:15px}',
+      '.scm-modal-body{padding:16px 18px;overflow-y:auto;font-size:13px}',
+      '.scm-modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.14))}',
+      '.scm-x{margin-left:auto;border:0;background:transparent;color:inherit;font-size:15px;cursor:pointer;opacity:.6;padding:2px 6px;border-radius:6px}',
+      '.scm-x:hover{opacity:1;background:color-mix(in srgb,currentColor 8%,transparent)}',
+      '.scm-kv{display:grid;grid-template-columns:90px 1fr;gap:6px 12px;margin:0}',
+      '.scm-kv dt{color:var(--dsw-alias-label-tertiary,var(--dsw-alias-label-secondary,rgba(127,127,127,.85)));font-size:12px}',
+      '.scm-kv dd{margin:0;word-break:break-all;font-size:12.5px}',
+      '.scm-pre{margin:8px 0 0;padding:10px 12px;border-radius:8px;background:color-mix(in srgb,currentColor 4%,transparent);font-family:var(--dsh-font-family-code,ui-monospace,Consolas,monospace);font-size:12px;white-space:pre-wrap;word-break:break-word;max-height:260px;overflow:auto}',
+      '.scm-field{display:flex;flex-direction:column;gap:4px;margin:10px 0}',
+      '.scm-field label{font-size:12px;color:var(--dsw-alias-label-secondary,inherit)}',
+      '.scm-field input{height:34px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.22));background:var(--dsw-alias-bg-layer-1,transparent);color:inherit;padding:0 10px;font:inherit;font-size:13px;outline:none}',
+      '.scm-toasts{position:fixed;right:20px;bottom:20px;z-index:10000;display:flex;flex-direction:column;gap:8px}',
+      '.scm-toast{padding:8px 12px;border-radius:10px;font-size:12.5px;background:var(--dsw-alias-toast-bg,rgba(30,30,30,.92));color:var(--dsw-alias-toast-label,#fff);box-shadow:0 6px 20px rgba(0,0,0,.2);max-width:340px;word-break:break-word}',
+      '.scm-toast.bad{background:#c92a2a;color:#fff}',
+      '.scm-check{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--dsw-alias-label-secondary,inherit);cursor:pointer;white-space:nowrap}',
+      '@media (max-width:640px){.scm-head{padding:12px 14px 8px}.scm-tabs{padding:0 12px}.scm-main{padding:14px 14px 30px}.scm-grid{gap:12px}}',
+    ];
+    function ensureStyle() {
+      try {
+        if (typeof document === 'undefined') return;
+        if (document.getElementById(STYLE_ID)) return;
+        var st = document.createElement('style');
+        st.id = STYLE_ID;
+        st.textContent = CSS.join('\n');
+        (document.head || document.documentElement).appendChild(st);
+      } catch (e) { warn('style: ' + String((e && e.message) || e)); }
+    }
+
+    /* ------------------------------------------------------------------ 小工具 */
+    function fmtBytes(n) {
+      var v = Number(n) || 0;
+      if (v < 1024) return v + ' B';
+      if (v < 1024 * 1024) return (v / 1024).toFixed(1) + ' KB';
+      return (v / 1024 / 1024).toFixed(1) + ' MB';
+    }
+    function uniq(list) {
+      var seen = {}, out = [];
+      (list || []).forEach(function (x) { if (x && !seen[x]) { seen[x] = 1; out.push(x); } });
+      return out;
+    }
+    function mergeSkills(list) {
+      var by = {}, out = [];
+      (list || []).forEach(function (s) {
+        var k = s.name || '(unnamed)';
+        if (!by[k]) {
+          var c = Object.assign({}, s);
+          c.profiles = [s.profile];
+          by[k] = c;
+          out.push(c);
+        } else if (by[k].profiles.indexOf(s.profile) < 0) {
+          by[k].profiles.push(s.profile);
+        }
+      });
+      return out;
+    }
+    function mergeMcp(list) {
+      var by = {}, out = [];
+      (list || []).forEach(function (m) {
+        var k = m.serverName || m.id || '(unknown)';
+        if (!by[k]) {
+          var c = Object.assign({}, m);
+          c.profiles = [m.profile];
+          by[k] = c;
+          out.push(c);
+        } else if (by[k].profiles.indexOf(m.profile) < 0) {
+          by[k].profiles.push(m.profile);
+        }
+      });
+      return out;
+    }
+    function filterItems(list, q, origin, category) {
+      var qq = String(q || '').trim().toLowerCase();
+      return (list || []).filter(function (it) {
+        if (origin && origin !== 'all' && it.origin !== origin) return false;
+        if (category && category !== 'all' && it.category !== category) return false;
+        if (!qq) return true;
+        var hay = [it.name, it.serverName, it.title, it.description, it.owner, it.category, it.id].filter(Boolean).join(' ').toLowerCase();
+        return hay.indexOf(qq) >= 0;
+      });
+    }
+    function installedKey(st, kind, item) {
+      var list = (st && st.installed) || [];
+      for (var i = 0; i < list.length; i++) {
+        var it = list[i];
+        if (!it || it.kind !== kind) continue;
+        if (kind === 'skill') {
+          if (it.id === item.name) return it.key;
+          var dir = it.spec && it.spec.dir;
+          if (dir && item.path) {
+            var a = String(dir).replace(/\\/g, '/').toLowerCase();
+            var b = String(item.path).replace(/\\/g, '/').toLowerCase();
+            if (b.indexOf(a) === 0) return it.key;
+          }
+        } else if (kind === 'mcp') {
+          if (it.spec && it.spec.serverName === item.serverName) return it.key;
+        }
+      }
+      return null;
+    }
+    function shortCmd(s) {
+      var v = String(s || '');
+      if (v.length <= 46) return v;
+      return v.slice(0, 20) + '…' + v.slice(v.length - 20);
+    }
+
+    /* ------------------------------------------------------------------ 原子组件 */
+    function Btn(p) {
+      return h('button', { type: 'button', className: 'scm-btn' + (p.kind ? ' ' + p.kind : ''), disabled: !!p.disabled, onClick: p.onClick, title: p.title || undefined }, p.children);
+    }
+    function Tag(p) {
+      return h('span', { className: 'scm-tag' + (p.tone ? ' ' + p.tone : '') }, p.children);
+    }
+    function Empty(p) {
+      return h('div', { className: 'scm-empty' }, h('b', null, p.title), p.hint || null);
+    }
+    function Modal(p) {
+      useEffect(function () {
+        if (!p.open) return undefined;
+        function onKey(e) { if (e && (e.key === 'Escape' || e.keyCode === 27) && p.onClose) p.onClose(); }
+        try { document.addEventListener('keydown', onKey); } catch (e) { void e; }
+        return function () { try { document.removeEventListener('keydown', onKey); } catch (e) { void e; } };
+      }, [p.open]);
+      if (!p.open) return null;
+      return h('div', { className: 'scm-mask', onClick: function (e) { if (e.target === e.currentTarget && p.onClose) p.onClose(); } },
+        h('div', { className: 'scm-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': p.title || '详情' },
+          h('div', { className: 'scm-modal-head' }, h('b', null, p.title || ''), h('button', { type: 'button', className: 'scm-x', onClick: p.onClose, 'aria-label': '关闭' }, '✕')),
+          h('div', { className: 'scm-modal-body' }, p.children || null),
+          p.footer ? h('div', { className: 'scm-modal-foot' }, p.footer) : null));
+    }
+    function Toasts(p) {
+      return h('div', { className: 'scm-toasts' }, (p.items || []).map(function (t) {
+        return h('div', { key: t.id, className: 'scm-toast' + (t.tone === 'bad' ? ' bad' : '') }, t.text);
+      }));
+    }
+
+    /* ------------------------------------------------------------------ 卡片 */
+    function ItemCard(p) {
+      var it = p.item, kind = p.kind;
+      var builtin = it.origin === 'builtin';
+      var name = kind === 'skill' ? it.name : (it.serverName || it.id || '(unknown)');
+      var sub = kind === 'skill'
+        ? (it.owner || it.source || '')
+        : ((it.transport || 'stdio') + (it.command ? ' · ' + shortCmd(it.command) : ''));
+      var desc = it.description || (kind === 'skill' ? '暂无描述' : 'MCP 服务器（' + (it.transport || 'stdio') + '）');
+      var key = installedKey(p.state, kind, it);
+      return h('article', { className: 'scm-card' },
+        h('div', { className: 'scm-card-top' },
+          h('span', { className: 'scm-icontile', 'aria-hidden': 'true' }, it.icon || (kind === 'skill' ? '🧩' : '🔌')),
+          h('div', { className: 'scm-card-id' },
+            h('div', { className: 'scm-card-name', title: name }, name),
+            h('div', { className: 'scm-card-sub', title: sub }, sub))),
+        h('p', { className: 'scm-card-desc' }, desc),
+        h('div', { className: 'scm-card-tags' },
+          h(Tag, { tone: builtin ? 'builtin' : 'third' }, builtin ? '内置' : '第三方'),
+          it.category ? h(Tag, null, it.category) : null,
+          kind === 'mcp' && it.disabled ? h(Tag, { tone: 'off' }, '已停用') : null),
+        h('div', { className: 'scm-card-foot' },
+          h(Btn, { onClick: function () { p.onDetail(kind, it); } }, '详情'),
+          key ? h(Btn, { kind: 'danger', onClick: function () { p.onUninstall(kind, it, key); } }, '卸载') : h('span', { className: 'scm-note' }, builtin ? '随宿主提供' : '随插件提供'),
+          kind === 'mcp' && it.disabled ? h('span', { className: 'scm-note' }, '停用') : null));
+    }
+
+    function Toolbar(p) {
+      return h('div', { className: 'scm-toolbar' },
+        h('div', { className: 'scm-search' },
+          h('span', { className: 'scm-search-ico', 'aria-hidden': 'true' }, '🔍'),
+          h('input', { type: 'search', value: p.q, placeholder: p.placeholder || '搜索…', onChange: function (e) { p.onQ(e.target.value); }, 'aria-label': '搜索' })),
+        h('div', { className: 'scm-seg', role: 'group', 'aria-label': '来源筛选' }, ['all', 'builtin', 'third-party'].map(function (v) {
+          return h('button', { key: v, type: 'button', className: p.origin === v ? 'on' : '', onClick: function () { p.onOrigin(v); } }, v === 'all' ? '全部' : (v === 'builtin' ? '内置' : '第三方'));
+        })),
+        h('div', { className: 'scm-chips' }, h('button', { type: 'button', className: 'scm-chip' + (p.category === 'all' ? ' on' : ''), onClick: function () { p.onCategory('all'); } }, '全部分类'), (p.categories || []).map(function (c) {
+          return h('button', { key: c, type: 'button', className: 'scm-chip' + (p.category === c ? ' on' : ''), onClick: function () { p.onCategory(c); } }, c);
+        })));
+    }
+
+    /* ------------------------------------------------------------------ 技能页 */
+    function SkillsPane(p) {
+      var qs = useState(''); var q = qs[0], setQ = qs[1];
+      var os = useState('all'); var origin = os[0], setOrigin = os[1];
+      var cs = useState('all'); var category = cs[0], setCategory = cs[1];
+      var all = useMemo(function () { return mergeSkills((p.data && p.data.skills) || []); }, [p.data && p.data.skills]);
+      var cats = useMemo(function () { return uniq(all.map(function (s) { return s.category; })); }, [all]);
+      var list = useMemo(function () { return filterItems(all, q, origin, category); }, [all, q, origin, category]);
+      var builtin = list.filter(function (s) { return s.origin === 'builtin'; });
+      var third = list.filter(function (s) { return s.origin !== 'builtin'; });
+      var sections = [];
+      if (origin !== 'third-party') sections.push({ id: 'builtin', title: '内置技能', note: '随 DSH 宿主或官方插件提供', items: builtin });
+      if (origin !== 'builtin') sections.push({ id: 'third-party', title: '第三方技能', note: '由插件或市场安装', items: third });
+      return h('div', null,
+        h(Toolbar, { q: q, onQ: setQ, origin: origin, onOrigin: setOrigin, category: category, onCategory: setCategory, categories: cats, placeholder: '搜索技能名称、描述或来源…' }),
+        used(p.data) ? h('div', { className: 'scm-banner' }, '技能来源：宿主内置 + 插件自带 + 用户/项目扫描根；可卸载项来自市场台账。') : null,
+        list.length === 0 ? h(Empty, { title: '没有匹配的技能', hint: '换个关键词，或切换来源 / 分类筛选。' }) : sections.map(function (sec) {
+          if (!sec.items.length) return null;
+          return h('section', { key: sec.id, className: 'scm-section' },
+            h('div', { className: 'scm-section-head' },
+              h('h3', { className: 'scm-section-title' }, sec.title),
+              h('span', { className: 'scm-section-note' }, sec.note + ' · ' + sec.items.length + ' 个')),
+            h('div', { className: 'scm-grid' }, sec.items.map(function (s) {
+              return h(ItemCard, { key: s.name, kind: 'skill', item: s, state: p.data, onDetail: p.onDetail, onUninstall: p.onUninstall });
+            })));
+        }));
+    }
+    function used() { return false; }
+
+    /* ------------------------------------------------------------------ MCP 页 */
+    function McpPane(p) {
+      var qs = useState(''); var q = qs[0], setQ = qs[1];
+      var os = useState('all'); var origin = os[0], setOrigin = os[1];
+      var cs = useState('all'); var category = cs[0], setCategory = cs[1];
+      var all = useMemo(function () { return mergeMcp((p.data && p.data.mcp) || []); }, [p.data && p.data.mcp]);
+      var cats = useMemo(function () { return uniq(all.map(function (m) { return m.category; })); }, [all]);
+      var list = useMemo(function () { return filterItems(all, q, origin, category); }, [all, q, origin, category]);
+      var builtin = list.filter(function (m) { return m.origin === 'builtin'; });
+      var third = list.filter(function (m) { return m.origin !== 'builtin'; });
+      var sections = [];
+      if (origin !== 'third-party') sections.push({ id: 'builtin', title: '内置 MCP', note: 'DSH 或官方插件自带', items: builtin });
+      if (origin !== 'builtin') sections.push({ id: 'third-party', title: '第三方 MCP', note: '由 profile 的 cordis.patch.yml 提供', items: third });
+      return h('div', null,
+        h(Toolbar, { q: q, onQ: setQ, origin: origin, onOrigin: setOrigin, category: category, onCategory: setCategory, categories: cats, placeholder: '搜索 MCP 名称、命令或来源…' }),
+        h('div', { className: 'scm-banner' }, 'MCP 服务器来自各 profile 的 cordis.patch.yml；安装 / 卸载请到「发现」页操作。'),
+        list.length === 0 ? h(Empty, { title: '没有匹配的 MCP', hint: '当前没有 MCP 服务器，或筛选条件过滤掉了全部结果。' }) : sections.map(function (sec) {
+          if (!sec.items.length) return null;
+          return h('section', { key: sec.id, className: 'scm-section' },
+            h('div', { className: 'scm-section-head' },
+              h('h3', { className: 'scm-section-title' }, sec.title),
+              h('span', { className: 'scm-section-note' }, sec.note + ' · ' + sec.items.length + ' 个')),
+            h('div', { className: 'scm-grid' }, sec.items.map(function (m) {
+              return h(ItemCard, { key: m.serverName || m.id, kind: 'mcp', item: m, state: p.data, onDetail: p.onDetail, onUninstall: p.onUninstall });
+            })));
+        }));
+    }
+
+    /* ------------------------------------------------------------------ 规则页（只读） */
+    function RulesPane(p) {
+      var data = p.data || {};
+      var rules = (data.rules && data.rules.items) || [];
+      return h('div', null,
+        h('div', { className: 'scm-banner' }, '规则为只读视图：这里只展示当前规则，不能新增、编辑或删除。当前规则文件：' + ((data.rules && data.rules.file) || '—')),
+        rules.length === 0 ? h(Empty, { title: '还没有规则', hint: '规则文件里没有条目。' }) : rules.map(function (r, i) {
+          return h('details', { key: (r.id || 'rule') + '-' + i, className: 'scm-rule' },
+            h('summary', null,
+              h('span', { className: 'scm-rule-title' }, r.title || r.id || '未命名规则'),
+              h('span', { className: 'scm-tag' + (r.enabled ? '' : ' off') }, r.enabled ? '启用' : '停用'),
+              h('span', { className: 'scm-rule-meta' }, fmtBytes(r.bytes)),
+              r.id ? h('span', { className: 'scm-rule-meta' }, '#' + r.id) : null),
+            h('pre', { className: 'scm-rule-text' }, r.text || r.preview || '（无正文）'));
+        }),
+        (data.profiles || []).length ? h('section', { className: 'scm-section' },
+          h('div', { className: 'scm-section-head' }, h('h3', { className: 'scm-section-title' }, '各 profile 规则计数')),
+          h('div', { className: 'scm-card-tags' }, data.profiles.map(function (pr) {
+            return h(Tag, { key: pr.profile }, pr.profile + ' · ' + ((pr.counts && pr.counts.rules) || 0) + ' 条');
+          }))) : null);
+    }
+
+    /* ------------------------------------------------------------------ 发现（市场） */
+    function DiscoverPane(p) {
+      var qs = useState(''); var q = qs[0], setQ = qs[1];
+      var ks = useState(''); var kind = ks[0], setKind = ks[1];
+      var ons = useState(true); var online = ons[0], setOnline = ons[1];
+      var rs = useState(null); var res = rs[0], setRes = rs[1];
+      var bs = useState(false); var busy = bs[0], setBusy = bs[1];
+      var es = useState(''); var err = es[0], setErr = es[1];
+      var ps = useState(null); var plan = ps[0], setPlan = ps[1];
+      var vs = useState({}); var vars = vs[0], setVars = vs[1];
+      var pbs = useState(false); var planBusy = pbs[0], setPlanBusy = pbs[1];
+
+      function search(qq) {
+        var text = qq == null ? q : qq;
+        setBusy(true); setErr('');
+        getJson(PREFIX + '/market?q=' + encodeURIComponent(text) + '&kind=' + encodeURIComponent(kind) + '&online=' + (online ? '1' : '0'))
+          .then(function (j) { setRes(j); })
+          .catch(function (e) { setErr(String((e && e.message) || e)); setRes(null); })
+          .then(function () { setBusy(false); });
+      }
+      useEffect(function () { search(''); }, []);
+
+      function envOf(planObj, vv) {
+        var missing = (planObj && planObj.plan && planObj.plan.missing) || [];
+        var out = [];
+        missing.forEach(function (m) {
+          if (m && m.type === 'env' && vv && vv[m.name]) out.push(m.name + '=' + vv[m.name]);
+        });
+        return out;
+      }
+      function openPlan(k, id, keepVars) {
+        var vv = keepVars ? vars : {};
+        if (!keepVars) setVars(vv);
+        var env = keepVars ? envOf(plan, vv) : [];
+        setPlanBusy(true);
+        postJson('/market/plan', { kind: k, id: id, profile: 'desktop', vars: vv, env: env })
+          .then(function (j) { setPlan({ ok: j.ok === true, kind: k, id: id, plan: j.plan || null, entry: j.entry || null, error: j.error || (j.plan && j.plan.error) || '' }); })
+          .catch(function (e) {
+            var d = e && e.data;
+            setPlan({ ok: false, kind: k, id: id, plan: d && d.plan ? d.plan : null, entry: d && d.entry ? d.entry : null, error: String((e && e.message) || e) });
+          })
+          .then(function () { setPlanBusy(false); });
+      }
+      function doInstall() {
+        if (!plan) return;
+        setPlanBusy(true);
+        postJson('/market/do', { action: 'install', kind: plan.kind, id: plan.id, profile: 'desktop', vars: vars, env: envOf(plan, vars) })
+          .then(function (j) {
+            if (p.toast) p.toast('ok', '已安装：' + ((plan.plan && plan.plan.title) || plan.id));
+            setPlan(null);
+            if (p.onInstalled) p.onInstalled();
+            search(q);
+          })
+          .catch(function (e) { if (p.toast) p.toast('bad', '安装失败：' + String((e && e.message) || e)); })
+          .then(function () { setPlanBusy(false); });
+      }
+      function installedHere(k, id) {
+        var list = (res && res.installed && res.installed.items) || (p.data && p.data.installed) || [];
+        return list.some(function (it) { return it && it.kind === k && it.id === id; });
+      }
+      var items = (res && res.search && res.search.items) || [];
+      var planObj = plan ? plan.plan : null;
+      var missing = (planObj && planObj.missing) || [];
+      var canInstall = !!(plan && plan.ok === true && planObj && planObj.ok !== false && missing.length === 0);
+
+      return h('div', null,
+        h('div', { className: 'scm-toolbar' },
+          h('div', { className: 'scm-search' },
+            h('span', { className: 'scm-search-ico', 'aria-hidden': 'true' }, '🔍'),
+            h('input', { type: 'search', value: q, placeholder: '在市场里搜索技能 / MCP（英文或中文）…', onChange: function (e) { setQ(e.target.value); }, onKeyDown: function (e) { if (e.key === 'Enter') search(); }, 'aria-label': '搜索市场' })),
+          h('div', { className: 'scm-seg', role: 'group', 'aria-label': '类型' }, [['', '全部'], ['skill', '技能'], ['mcp', 'MCP']].map(function (pair) {
+            return h('button', { key: pair[0] || 'all', type: 'button', className: kind === pair[0] ? 'on' : '', onClick: function () { setKind(pair[0]); } }, pair[1]);
+          })),
+          h('label', { className: 'scm-check' }, h('input', { type: 'checkbox', checked: online, onChange: function (e) { setOnline(!!e.target.checked); } }), '在线搜索'),
+          h(Btn, { kind: 'primary', disabled: busy, onClick: function () { search(); } }, busy ? '搜索中…' : '搜索'),
+          h(Btn, { onClick: function () { if (p.onInstalled) p.onInstalled(); } }, '刷新已装')),
+        err ? h('div', { className: 'scm-banner' }, '搜索失败：' + err) : null,
+        !res && !busy ? h(Empty, { title: '搜索技能或 MCP', hint: '输入关键词后回车，或直接点「搜索」查看内置市场。' }) : null,
+        busy && !res ? h(Empty, { title: '搜索中…', hint: '正在查询市场源，请稍候。' }) : null,
+        res ? (items.length === 0 ? h(Empty, { title: '没有找到结果', hint: '换个关键词，或打开「在线搜索」。' }) : h('div', { className: 'scm-section' },
+          h('div', { className: 'scm-section-head' }, h('h3', { className: 'scm-section-title' }, '市场结果'), h('span', { className: 'scm-section-note' }, '共 ' + items.length + ' 条')),
+          h('div', { className: 'scm-grid' }, items.map(function (it) {
+            var already = installedHere(it.kind, it.id);
+            return h('article', { key: (it.kind || 'k') + ':' + it.id, className: 'scm-card' },
+              h('div', { className: 'scm-card-top' },
+                h('span', { className: 'scm-icontile', 'aria-hidden': 'true' }, it.kind === 'skill' ? '🧩' : '🔌'),
+                h('div', { className: 'scm-card-id' },
+                  h('div', { className: 'scm-card-name', title: it.title || it.id }, it.title || it.id),
+                  h('div', { className: 'scm-card-sub' }, (it.kind === 'skill' ? '技能' : 'MCP') + ' · ' + (it.id || '') + (it.version ? ' · v' + it.version : '')))),
+              h('p', { className: 'scm-card-desc' }, it.description || '（无描述）'),
+              h('div', { className: 'scm-card-tags' },
+                it.source ? h(Tag, null, String(it.source)) : null,
+                it.installable === false ? h(Tag, { tone: 'off' }, '不可一键安装') : null,
+                already ? h(Tag, { tone: 'builtin' }, '已安装') : null),
+              h('div', { className: 'scm-card-foot' },
+                h(Btn, { kind: 'primary', disabled: planBusy || it.installable === false, title: it.blockReason || undefined, onClick: function () { openPlan(it.kind, it.id, false); } }, already ? '重新安装' : '安装')));
+          })))) : null,
+        h(Modal, { open: !!plan, title: plan ? ('安装 ' + ((planObj && (planObj.title || planObj.id)) || plan.id)) : '', onClose: function () { setPlan(null); },
+          footer: [
+            h(Btn, { key: 'c', onClick: function () { setPlan(null); } }, '取消'),
+            h(Btn, { key: 'r', disabled: planBusy || !plan, onClick: function () { if (plan) openPlan(plan.kind, plan.id, true); } }, '重新预览'),
+            h(Btn, { key: 'i', kind: 'primary', disabled: planBusy || !canInstall, onClick: doInstall }, planBusy ? '处理中…' : '确认安装')
+          ] },
+          plan ? h('div', null,
+            plan.error ? h('div', { className: 'scm-banner' }, String(plan.error)) : null,
+            planObj ? h('dl', { className: 'scm-kv' },
+              h('dt', null, '条目'), h('dd', null, (planObj.title || plan.id) + (planObj.version ? ' @ ' + planObj.version : '')),
+              h('dt', null, '来源'), h('dd', null, planObj.source || '—'),
+              h('dt', null, 'profile'), h('dd', null, planObj.profile || 'desktop'),
+              h('dt', null, '状态'), h('dd', null, planObj.ok === false ? ('阻塞：' + (planObj.error || planObj.blockReason || '不可安装')) : (canInstall ? '可以安装' : '待补齐必填项'))) : null,
+            missing.length ? h('div', null,
+              h('div', { style: { marginTop: '12px', fontWeight: 650 } }, '还缺必填项'),
+              missing.map(function (m, i) {
+                var label = (m.name || ('参数 ' + (i + 1))) + (m.prompt ? ' — ' + m.prompt : '') + (m.type === 'env' ? '（环境变量）' : '');
+                return h('div', { key: 'm' + i, className: 'scm-field' },
+                  h('label', null, label),
+                  h('input', { type: 'text', value: vars[m.name] || '', placeholder: m.name || '', onChange: function (e) { var nx = Object.assign({}, vars); nx[m.name] = e.target.value; setVars(nx); } }));
+              })) : null,
+            planObj && planObj.preview ? h('div', null,
+              h('div', { style: { marginTop: '12px', fontWeight: 650 } }, '将写入的内容（预览）'),
+              h('pre', { className: 'scm-pre' }, planObj.preview)) : null,
+            planObj && planObj.warnings && planObj.warnings.length ? h('div', { className: 'scm-banner', style: { marginTop: '10px' } }, planObj.warnings.join('；')) : null
+          ) : h('div', null, '没有拿到安装计划。'))
+        );
+    }
+
+    /* ------------------------------------------------------------------ 详情弹窗 */
+    function DetailModal(p) {
+      var d = p.detail;
+      if (!d) return null;
+      var it = d.item, kind = d.kind;
+      var name = kind === 'skill' ? it.name : (it.serverName || it.id || '');
+      var rows = [
+        ['名称', name],
+        ['类型', kind === 'skill' ? '技能（Skill）' : 'MCP 服务器'],
+        ['来源', (it.origin === 'builtin' ? '内置' : '第三方') + ' · ' + (it.source || it.owner || '—')],
+        ['分类', it.category || '—'],
+        ['描述', it.description || '—'],
+      ];
+      if (kind === 'skill') {
+        rows.push(['路径', it.path || '—']);
+        rows.push(['大小', fmtBytes(it.bytes)]);
+        rows.push(['owner', it.owner || '—']);
+        rows.push(['profile', (it.profiles && it.profiles.length ? it.profiles.join(', ') : it.profile) || '—']);
+        if (it.sha8) rows.push(['sha8', it.sha8]);
+      } else {
+        rows.push(['传输', it.transport || 'stdio']);
+        rows.push(['命令', it.command || '—']);
+        if (it.args && it.args.length) rows.push(['参数', it.args.join(' ')]);
+        if (it.env && it.env.length) rows.push(['环境变量', it.env.join(', ')]);
+        rows.push(['状态', it.disabled ? '已停用' : '启用']);
+        rows.push(['id', it.id || '—']);
+        if (it.line) rows.push(['patch 行', String(it.line)]);
+        rows.push(['profile', (it.profiles && it.profiles.length ? it.profiles.join(', ') : it.profile) || '—']);
+      }
+      var key = installedKey(p.state, kind, it);
+      return h(Modal, { open: true, title: name || '详情', onClose: p.onClose,
+        footer: [
+          h(Btn, { key: 'c', onClick: p.onClose }, '关闭'),
+          key ? h(Btn, { key: 'u', kind: 'danger', onClick: function () { p.onClose(); p.onUninstall(kind, it, key); } }, '卸载') : null
+        ] },
+        h('dl', { className: 'scm-kv' }, rows.map(function (r, i) {
+          return h('div', { key: 'r' + i, style: { display: 'contents' } }, h('dt', null, r[0]), h('dd', null, String(r[1] == null ? '—' : r[1])));
+        })));
+    }
+
+    /* ------------------------------------------------------------------ App */
+    function App() {
+      var ds = useState(null); var data = ds[0], setData = ds[1];
+      var es = useState(''); var err = es[0], setErr = es[1];
+      var bs = useState(false); var busy = bs[0], setBusy = bs[1];
+      var ts = useState('skills'); var tab = ts[0], setTab = ts[1];
+      var dets = useState(null); var detail = dets[0], setDetail = dets[1];
+      var cfs = useState(null); var confirmBox = cfs[0], setConfirmBox = cfs[1];
+      var tts = useState([]); var toasts = tts[0], setToasts = tts[1];
+
+      function toast(tone, text) {
+        var id = String(Date.now()) + '-' + String(Math.random());
+        setToasts(function (xs) { return xs.concat([{ id: id, tone: tone, text: text }]); });
+        try {
+          setTimeout(function () { setToasts(function (xs) { return xs.filter(function (x) { return x.id !== id; }); }); }, 3200);
+        } catch (e) { void e; }
+      }
+      function load(opts) {
+        var silent = opts && opts.silent;
+        if (!silent) setBusy(true);
+        getJson(PREFIX + '/state')
+          .then(function (j) {
+            if (j && j.ok !== false) { setData(j); setErr(''); }
+            else if (!silent) setErr(String((j && j.error) || '接口返回 ok:false'));
+          })
+          .catch(function (e) { if (!silent) setErr(String((e && e.message) || e)); })
+          .then(function () { if (!silent) setBusy(false); });
+      }
+      useEffect(function () {
+        load();
+        var timer = setInterval(function () {
+          try { if (typeof document !== 'undefined' && document.hidden) return; } catch (e) { void e; }
+          load({ silent: true });
+        }, 15000);
+        function onFocus() { load({ silent: true }); }
+        try { if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('focus', onFocus); } catch (e) { void e; }
+        return function () {
+          try { clearInterval(timer); } catch (e) { void e; }
+          try { if (typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('focus', onFocus); } catch (e) { void e; }
+        };
+      }, []);
+
+      function askUninstall(kind, it, key) {
+        var name = kind === 'skill' ? it.name : (it.serverName || it.id);
+        setConfirmBox({ key: key, name: name, kind: kind });
+      }
+      function doUninstall() {
+        if (!confirmBox) return;
+        var cb = confirmBox;
+        setConfirmBox(null);
+        postJson('/market/do', { action: 'uninstall', key: cb.key })
+          .then(function () { toast('ok', '已卸载 ' + cb.name); load(); })
+          .catch(function (e) { toast('bad', '卸载失败：' + String((e && e.message) || e)); });
+      }
+      function openDetail(kind, it) { setDetail({ kind: kind, item: it }); }
+
+      var skills = mergeSkills((data && data.skills) || []);
+      var mcps = mergeMcp((data && data.mcp) || []);
+      var rulesCount = (data && data.rules && data.rules.items) ? data.rules.items.length : 0;
+      var tabs = [
+        { id: 'skills', label: '技能', count: skills.length },
+        { id: 'mcp', label: 'MCP', count: mcps.length },
+        { id: 'rules', label: '规则', count: rulesCount },
+        { id: 'discover', label: '发现', count: null },
+      ];
+      var body = null;
+      if (!data) body = busy ? h(Empty, { title: '正在扫描…', hint: '读取技能 / MCP / 规则清单' }) : h(Empty, { title: '没有数据', hint: err || '点右上角「刷新」重试' });
+      else if (tab === 'skills') body = h(SkillsPane, { data: data, onDetail: openDetail, onUninstall: askUninstall });
+      else if (tab === 'mcp') body = h(McpPane, { data: data, onDetail: openDetail, onUninstall: askUninstall });
+      else if (tab === 'rules') body = h(RulesPane, { data: data });
+      else body = h(DiscoverPane, { data: data, onInstalled: load, toast: toast });
+
+      return h('div', { className: 'scm-root' },
+        h('div', { className: 'scm-head' },
+          h('div', { className: 'scm-brand-icon', 'aria-hidden': 'true' }, '🧩'),
+          h('div', { className: 'scm-brand' },
+            h('h2', { className: 'scm-title' }, '技能 MCP 管理'),
+            h('div', { className: 'scm-sub' }, 'Skills · MCP · Rules — DSH 扩展统一管理器')),
+          h('div', { className: 'scm-head-actions' },
+            data ? h('span', { className: 'scm-stat' }, '技能 ' + skills.length) : null,
+            data ? h('span', { className: 'scm-stat' }, 'MCP ' + mcps.length) : null,
+            data && data.version ? h('span', { className: 'scm-stat' }, 'v' + data.version) : null,
+            h(Btn, { onClick: load, disabled: busy }, busy ? '扫描中…' : '刷新'))),
+        h('div', { className: 'scm-tabs', role: 'tablist' }, tabs.map(function (t) {
+          return h('button', { key: t.id, type: 'button', role: 'tab', 'aria-selected': tab === t.id, className: 'scm-tab' + (tab === t.id ? ' on' : ''), onClick: function () { setTab(t.id); } },
+            t.label,
+            t.count != null ? h('span', { className: 'scm-tab-count' }, String(t.count)) : null);
+        })),
+        h('div', { className: 'scm-main' },
+          err ? h('div', { className: 'scm-banner' }, '加载失败：' + err) : null,
+          body),
+        detail ? h(DetailModal, { detail: detail, state: data, onClose: function () { setDetail(null); }, onUninstall: askUninstall }) : null,
+        h(Modal, { open: !!confirmBox, title: confirmBox ? ('卸载 ' + confirmBox.name) : '确认', onClose: function () { setConfirmBox(null); },
+          footer: [
+            h(Btn, { key: 'c', onClick: function () { setConfirmBox(null); } }, '取消'),
+            h(Btn, { key: 'u', kind: 'danger', onClick: doUninstall }, '确认卸载')
+          ] },
+          confirmBox ? h('div', null, '将卸载这个' + (confirmBox.kind === 'skill' ? '技能' : ' MCP 服务器') + '。操作会写入当前 profile（保留备份），但不会删除其它 profile 的同名条目。', h('div', { className: 'scm-pre' }, confirmBox.key)) : null),
+        h(Toasts, { items: toasts }));
+    }
+
+    /* ------------------------------------------------------------------ 挂载 */
+    function mountOnto(ctx) {
+      try { ensureStyle(); } catch (e) { warn('style: ' + String((e && e.message) || e)); }
+      var mounts = [
+        ['conversation.view', { name: 'conversation.view', id: 'pt-triad-view', order: 27, label: function () { return '技能 MCP 管理'; } }],
+        ['settings.section', { name: 'settings.section', id: 'pt-triad-settings', order: 60, label: function () { return '技能 MCP 管理'; } }],
+      ];
+      mounts.forEach(function (pair) {
+        var slotName = pair[0], spec = pair[1];
+        try {
+          if (!ctx || !ctx.slots || typeof ctx.slots.inject !== 'function') { warn('no slots service'); return; }
+          ctx.slots.inject(slotName, function () {
+            return ctx.slots.register(spec, function () { return h(App, {}); });
+          });
+        } catch (e) {
+          warn('register ' + slotName + ': ' + String((e && e.message) || e));
+        }
+      });
+    }
+
+    return {
+      name: 'pstack-triad-rules',
+      inject: ['slots'],
+      apply: mountOnto,
+      __test: { App: App, SkillsPane: SkillsPane, McpPane: McpPane, RulesPane: RulesPane, DiscoverPane: DiscoverPane, DetailModal: DetailModal, ItemCard: ItemCard, installedKey: installedKey, mergeSkills: mergeSkills, mergeMcp: mergeMcp, filterItems: filterItems },
+    };
+  },
+});

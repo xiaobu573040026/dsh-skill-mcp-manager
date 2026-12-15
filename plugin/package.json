@@ -1,0 +1,41 @@
+{
+  "name": "pstack-triad-rules",
+  "version": "0.5.0",
+  "description": "pstack-triad host half：注入用户规则 + /pstack-triad/api 控制台路由；浏览器 half 是「技能 MCP 管理」UI（技能 / MCP / 规则只读）。",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./api": "./api.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "api.js",
+    "client.js",
+    "package.json",
+    "README.md"
+  ],
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "system-prompt",
+    "rules",
+    "panel",
+    "pstack-triad"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "inject": [
+        "slots"
+      ]
+    }
+  }
+}
