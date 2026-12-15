@@ -4,3 +4,4 @@ node_modules/
 *.bak-pstack-triad-*
 .DS_Store
 Thumbs.db
+*.tgz
