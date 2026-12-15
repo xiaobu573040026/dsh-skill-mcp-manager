@@ -10,10 +10,9 @@ DSH 扩展的统一管理器：把 profile 里实际生效的 技能 / MCP / 规
 
 ## 信息架构
 
-| 入口 | slot | id | 说明 |
+| 入口 | slot | id/key | 说明 |
 | --- | --- | --- | --- |
-| 会话页签 | `conversation.view` | `pt-triad-view` | 主入口，全宽面板 |
-| 设置页 | `settings.section` | `pt-triad-settings` | 同一组件，设置内入口 |
+| 左侧边栏 | `sidebar.panellist` + `main` | `pt-triad-view` | 唯一入口：侧栏图标 → main 面板（2026-12-16 按要求删掉会话页签与设置入口） |
 
 面板内四个页签：
 
@@ -69,7 +68,7 @@ MCP：桌面 · 编辑器 · 文件 · 代码 · 浏览器 · 数据库 · 搜�
 ## 安装 / 验证 / 回滚
 
 ```powershell
-cd <本仓库路径>
+cd 'C:\Users\SGY666\Desktop\2026人工智能理论题库\pstack-triad'
 node install.mjs --profile desktop --apply     # 追加 pstack-triad-skill-filesystem 行 + link 依赖（需项目根 cordis.patch.yml 模板）
 node --input-type=module -e "import {applyInstall} from './lib/rules-plugin.mjs'; console.log(applyInstall('desktop').fails)"  # 规则插件块 + junction
 # node_modules\pstack-triad → 项目根 的 junction（无 pnpm 时手动建）

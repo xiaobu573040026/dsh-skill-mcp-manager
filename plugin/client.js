@@ -2,7 +2,7 @@
  * pstack-triad — 「技能 MCP 管理」客户端 UI（v0.5.0）
  *
  * 形态：轻量客户端插件（不打包、无构建链）。require('react') + inject ['slots']。
- * 两个入口：conversation.view（会话顶部的「技能 MCP 管理」页签）与 settings.section（设置页卡片）。
+ * 入口：左侧边栏 sidebar.panellist 图标 → main 面板（「技能 MCP 管理」）。会话页签与设置入口已按用户要求移除。
  * 数据只来自宿主同源路由 /pstack-triad/api：/state（技能/MCP/规则/台账）、/market（发现）、/market/plan|do（安装/卸载）。
  * 规则页是只读视图：本页不提供任何写入入口。
  * 任何一步失败只 console.warn / 页面内提示，绝不阻断宿主 UI。
@@ -635,18 +635,31 @@ window.__ModuleLoader__.load({
     }
 
     /* ------------------------------------------------------------------ 挂载 */
+    /* 左侧边栏入口图标（currentColor 随宿主主题） */
+    function SidebarGlyph(props) {
+      var size = (props && props.size) || 18;
+      return h('svg', { width: size, height: size, viewBox: '0 0 18 18', fill: 'none', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round', 'aria-hidden': 'true' },
+        h('rect', { x: 2.4, y: 2.4, width: 5.6, height: 5.6, rx: 1.2 }),
+        h('rect', { x: 10, y: 2.4, width: 5.6, height: 5.6, rx: 1.2 }),
+        h('rect', { x: 2.4, y: 10, width: 5.6, height: 5.6, rx: 1.2 }),
+        h('path', { d: 'M12.8 10.2v5.4M10.1 12.9h5.4' }));
+    }
+
     function mountOnto(ctx) {
       try { ensureStyle(); } catch (e) { warn('style: ' + String((e && e.message) || e)); }
+      /* 只保留左侧边栏入口：sidebar.panellist 图标 + main 面板（key 与 sidebar id 必须相同）。
+       * 会话页签（conversation.view）与设置卡片（settings.section）已按用户要求移除。 */
+      var PANEL_ID = 'pt-triad-view';
       var mounts = [
-        ['conversation.view', { name: 'conversation.view', id: 'pt-triad-view', order: 27, label: function () { return '技能 MCP 管理'; } }],
-        ['settings.section', { name: 'settings.section', id: 'pt-triad-settings', order: 60, label: function () { return '技能 MCP 管理'; } }],
+        ['sidebar.panellist', { name: 'sidebar.panellist', id: PANEL_ID, order: 27, label: function () { return '技能 MCP 管理'; } }, SidebarGlyph],
+        ['main', { name: 'main', key: PANEL_ID }, App],
       ];
-      mounts.forEach(function (pair) {
-        var slotName = pair[0], spec = pair[1];
+      mounts.forEach(function (triple) {
+        var slotName = triple[0], spec = triple[1], Comp = triple[2];
         try {
           if (!ctx || !ctx.slots || typeof ctx.slots.inject !== 'function') { warn('no slots service'); return; }
           ctx.slots.inject(slotName, function () {
-            return ctx.slots.register(spec, function () { return h(App, {}); });
+            return ctx.slots.register(spec, function () { return h(Comp, {}); });
           });
         } catch (e) {
           warn('register ' + slotName + ': ' + String((e && e.message) || e));

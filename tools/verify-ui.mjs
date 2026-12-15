@@ -120,10 +120,14 @@ let registered = [];
 try {
   mod.apply({ slots: { inject: function (name, cb) { return cb(); }, register: function (spec, comp) { registered.push({ spec: spec, comp: comp }); return function () {}; } } });
 } catch (e) { check('apply(slots) 不抛错', false, String(e).slice(0, 160)); }
-check('注册 2 个入口（conversation.view / settings.section）', registered.length === 2, 'count=' + registered.length);
-if (registered.length === 2) {
-  check('入口 id 契约不变', registered[0].spec.id === 'pt-triad-view' && registered[1].spec.id === 'pt-triad-settings');
-  check('两个 label 都是「技能 MCP 管理」', registered.every(function (r) { return r.spec.label() === '技能 MCP 管理'; }));
+var bySlot = {};
+registered.forEach(function (r) { bySlot[r.spec.name] = r; });
+check('只注册 2 个入口：sidebar.panellist + main', registered.length === 2 && !!bySlot['sidebar.panellist'] && !!bySlot['main'], 'count=' + registered.length + ' ' + Object.keys(bySlot).join(','));
+check('设置入口与会话入口已移除', !bySlot['conversation.view'] && !bySlot['settings.section']);
+if (bySlot['sidebar.panellist'] && bySlot['main']) {
+  check('sidebar id 与 main key 一致', bySlot['sidebar.panellist'].spec.id === 'pt-triad-view' && bySlot['main'].spec.key === 'pt-triad-view');
+  check('sidebar label 是「技能 MCP 管理」', bySlot['sidebar.panellist'].spec.label() === '技能 MCP 管理');
+  check('sidebar 与 main 组件可调用', typeof bySlot['sidebar.panellist'].comp === 'function' && typeof bySlot['main'].comp === 'function');
 }
 
 console.log('\npass=' + pass + ' fail=' + fails.length);

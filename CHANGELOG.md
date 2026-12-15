@@ -5,6 +5,54 @@
 
 ---
 
+## v0.5.3 — 2026-12-16（入口只留左侧边栏）
+
+### Changed
+- 面板入口只保留左侧边栏：注册 `sidebar.panellist`（图标）+ `main`（面板，key=`pt-triad-view`）；移除 `conversation.view`（会话页签）与 `settings.section`（设置卡片）。
+  证据：`plugin/client.js` 的 mountOnto；`node tools/verify-ui.mjs` → pass=29 fail=0（含「设置入口与会话入口已移除」「sidebar id 与 main key 一致」）。
+  原因：用户要求「设置里面的入口和会话里面的入口全部删除 只添加到左侧边栏的入口」。
+  影响：会话页签与设置卡片不再出现；左侧边栏新增「技能 MCP 管理」图标（同一 App 组件）。
+
+### Added
+（无）
+
+### Fixed
+（无）
+
+### Removed
+- 移除 `conversation.view` / `settings.section` 两个入口。
+  证据：`tools/verify-ui.mjs` 的「设置入口与会话入口已移除」断言。
+  原因：同上。
+  影响：旧入口位置不再出现；功能不受影响。
+
+### Deprecated
+（无）
+
+### Security
+（无）
+
+### Performance
+（无）
+
+### 验证（v0.5.3）
+
+- `node tools/verify-ui.mjs` → pass=29 fail=0
+- `node verify.mjs --profile desktop` → ok=11 / manual=1 / broken=1（既有 evidence 缺 zstdPath）/ pending=0
+
+### 时间线（v0.5.3）
+
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 00:29 | 从 dsh-toolbox 源码确认侧边栏 slot 名 `sidebar.panellist` + `main`（同 key） | work/dsh-memory-nexus/lib/client/18-register.js |
+| 2026-12-16 00:31 | 改 mountOnto 只注册 sidebar+main；同步测试 | `verify-ui` pass=29 |
+
+### 回退（v0.5.3）
+
+- tag / release / 附件：v0.5.3
+- 回退到 v0.5.2：`git checkout v0.5.2`（恢复会话页签与设置入口）
+
+---
+
 ## v0.5.2 — 2026-12-16（GitHub 交付模板补齐 + 截图隐私裁剪）
 
 ### Fixed

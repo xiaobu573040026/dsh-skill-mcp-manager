@@ -4,7 +4,7 @@
 
 > 🎯 让 DSH 的技能 / MCP / 规则 一眼看清、点一下就能装与卸。
 > 📦 DSH 组合包（bundle）+ 四个页签：技能 / MCP / 规则（只读）/ 发现。
-> 🔗 安装：`node install.mjs --profile desktop --apply`；重启 DSH 后在「插件」页看到「技能 MCP 管理」，或从会话页签 / 设置进入面板。
+> 🔗 安装：`node install.mjs --profile desktop --apply`；重启 DSH 后在「插件」页看到「技能 MCP 管理」，或点左侧边栏「技能 MCP 管理」图标进入面板。
 
 ## 📏 实测客户端版本
 
@@ -25,7 +25,7 @@ DSH（DeepSeekRuntime）的 **技能 / MCP / 规则** 统一管理器。0.5.0 �
 ## ⚡ 30 秒看懂
 
 1. `node install.mjs --profile desktop --apply`（默认 dry-run，`--apply` 才落盘）
-2. 重启 DSH：插件页「已安装插件」出现 **技能 MCP 管理** 组合包；会话页签 / 设置里也有入口
+2. 重启 DSH：插件页「已安装插件」出现 **技能 MCP 管理** 组合包；左侧边栏出现「技能 MCP 管理」入口
 3. 在「发现」页安装 MCP / 技能，在「技能」「MCP」「规则」页查看与卸载
 
 ## 🧰 能力面
