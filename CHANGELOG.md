@@ -5,6 +5,38 @@
 
 ---
 
+## v0.5.4 — 2026-12-16（技能启停：写 frontmatter disable-model-invocation，可逆）
+
+### Added
+- 技能启停：新增 `skill.toggle` 动作，写 `SKILL.md` 的 frontmatter `disable-model-invocation: true|false`（只改 frontmatter，正文不动；写前备份、写后回读校验；虚拟/内置技能不可用）。
+  证据：`lib/actions.mjs` actSkill('toggle')；`lib/inventory.mjs` scanSkillsDir 新增 `disabled`；`test/skill-toggle.test.mjs` 5 pass；`node tools/verify-ui.mjs` pass=29 fail=0。
+  原因：市场同类插件（@awoodwhale/dsh-skill-mcp-manager、@max-null/dsh-skill-mcp-center、@j62268781-alt/dsh-skills-mcp-manager）都有技能启停，本插件此前只能浏览/卸载。
+  影响：停用的技能不再被模型看到；随时可恢复。旧配置无需迁移。
+
+### Changed
+- 技能卡片显示「已停用」标记，并新增「停用/启用」按钮（仅对 `path` 存在且非 virtual 的技能显示）。
+  证据：`plugin/client.js` ItemCard / SkillsPane / doToggleSkill。
+  原因：让启停可发现、可操作。
+  影响：无。
+
+### Fixed / Removed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.5.4）
+- `node --test test/*.test.mjs` → fail 0、skipped 1（含新增 `test/skill-toggle.test.mjs` 5 pass）
+- `node tools/verify-ui.mjs` → pass=29 fail=0
+
+### 时间线（v0.5.4）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 00:55 | 市场调研（plugin-recon 里的竞品） | 竞品有技能启停 / MCP 工具过滤 / 三层作用域 / 导入 等 |
+| 2026-12-16 01:00 | 实现 skill.toggle + 卡片按钮 + 5 个测试 | `test/skill-toggle.test.mjs` 5 pass |
+
+### 回退（v0.5.4）
+- 回退到 v0.5.3：`git checkout v0.5.3`（`skill.toggle` 消失，技能 frontmatter 中已写入的 `disable-model-invocation` 需手动清掉）。
+
+---
+
 ## v0.5.3 — 2026-12-16（入口只留左侧边栏）
 
 ### Changed
