@@ -45,6 +45,7 @@ DSH（DeepSeekRuntime）的 **技能 / MCP / 规则** 统一管理器。0.5.0 �
 - 只改自家行 id（`pstack-triad-*`）；别人的行拒绝。
 - 规则页只读，无写入入口。
 - 卸载时回退备份（逐字节一致）。
+- 头部「备份」按钮：列出 profile 的 .bak 备份 + 用户技能目录的 `SKILL.md.bak-*`（kind=skill），可一键还原（还原前对现有文件先生成 safety 快照）。
 
 ## 🖥 控制面板 / 使用
 

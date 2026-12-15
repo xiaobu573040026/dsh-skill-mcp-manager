@@ -550,6 +550,7 @@ window.__ModuleLoader__.load({
       var tts = useState([]); var toasts = tts[0], setToasts = tts[1];
       var sbs = useState(null); var skillBox = sbs[0], setSkillBox = sbs[1];
       var ibs = useState(null); var importBox = ibs[0], setImportBox = ibs[1];
+      var bks = useState(null); var backupBox = bks[0], setBackupBox = bks[1];
 
       function toast(tone, text) {
         var id = String(Date.now()) + '-' + String(Math.random());
@@ -617,6 +618,16 @@ window.__ModuleLoader__.load({
             .catch(function (e) { toast('bad', '失败：' + String((e && e.message) || e)); });
         }
       }
+      function openBackups() {
+        getJson(PREFIX + '/backups')
+          .then(function (j) { setBackupBox(j); })
+          .catch(function (e) { toast('bad', '读取备份失败：' + String((e && e.message) || e)); });
+      }
+      function doRestoreBackup(f) {
+        postJson('/action', { op: 'backup.restore', file: f.name, confirm: true })
+          .then(function () { toast('ok', '已还原 ' + f.name); setBackupBox(null); load(); })
+          .catch(function (e) { toast('bad', '还原失败：' + String((e && e.message) || e)); });
+      }
       function openMcpImport() {
         getJson(PREFIX + '/import/mcp')
           .then(function (j) { setImportBox(j); })
@@ -679,6 +690,7 @@ window.__ModuleLoader__.load({
             data ? h('span', { className: 'scm-stat' }, '技能 ' + skills.length) : null,
             data ? h('span', { className: 'scm-stat' }, 'MCP ' + mcps.length) : null,
             data && data.version ? h('span', { className: 'scm-stat' }, 'v' + data.version) : null,
+            h(Btn, { onClick: openBackups }, '备份'),
             h(Btn, { onClick: load, disabled: busy }, busy ? '扫描中…' : '刷新'))),
         h('div', { className: 'scm-tabs', role: 'tablist' }, tabs.map(function (t) {
           return h('button', { key: t.id, type: 'button', role: 'tab', 'aria-selected': tab === t.id, className: 'scm-tab' + (tab === t.id ? ' on' : ''), onClick: function () { setTab(t.id); } },
@@ -719,6 +731,15 @@ window.__ModuleLoader__.load({
                   return h('div', { key: 'sk' + j, className: 'scm-note' }, '跳过：' + sk.name + '（' + sk.reason + '）');
                 }));
             }))) : null,
+        backupBox ? h(Modal, { open: true, title: '备份（可还原）', onClose: function () { setBackupBox(null); },
+          footer: [h(Btn, { key: 'c', onClick: function () { setBackupBox(null); } }, '关闭')] },
+          h('div', null,
+            (backupBox.files || []).length === 0 ? h('div', null, '没有可还原的备份。') : (backupBox.files || []).map(function (f, i) {
+              return h('div', { key: f.name + i, style: { display: 'flex', gap: '8px', alignItems: 'center', padding: '4px 0' } },
+                h('span', { style: { flex: '1 1 auto' } }, f.name + '（' + f.target + '，' + f.mtime + '）'),
+                h(Btn, { onClick: function () { doRestoreBackup(f); } }, '还原'));
+            }))
+        ) : null,
         h(Modal, { open: !!confirmBox, title: confirmBox ? (confirmBox.action === 'skill-delete' ? ('删除 ' + confirmBox.name) : ('卸载 ' + confirmBox.name)) : '确认', onClose: function () { setConfirmBox(null); },
           footer: [
             h(Btn, { key: 'c', onClick: function () { setConfirmBox(null); } }, '取消'),

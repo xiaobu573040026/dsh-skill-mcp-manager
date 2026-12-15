@@ -5,6 +5,35 @@
 
 ---
 
+## v0.8.0 — 2026-12-16（备份与还原 UI，含技能目录备份）
+
+### Added
+- 头部新增「备份」按钮 → 弹窗列出 profile 目录的 .bak 备份 + 用户级技能目录的 `SKILL.md.bak-*`（kind=skill），每个可一键「还原」。
+  证据：`plugin/client.js` 的 openBackups / doRestoreBackup；`lib/actions.mjs` 的 listBackups / restoreBackup 技能分支；`test/backup-skill.test.mjs` 4 pass；全量 `node --test` → tests 138 / pass 138 / fail 0 / skipped 1。
+  原因：之前备份/还原只有 CLI，UI 没有入口；技能 CRUD 产生的 `SKILL.md.bak-*` 也不在 listBackups 的扫描范围。
+  影响：还原必须 `confirm:true`；技能备份路径越界被 REFUSE；还原前对现有 SKILL.md 先生成 safety 快照。
+
+### Changed
+- listBackups 条目新增 `kind: 'profile' | 'skill'`（旧字段保持不变）。
+  证据：`lib/actions.mjs`。
+  原因：区分备份来源。
+  影响：无。
+
+### 验证（v0.8.0）
+- `node --test test/*.test.mjs` → tests 138 / pass 138 / fail 0 / skipped 1
+- `node tools/verify-ui.mjs` → pass=29 fail=0
+
+### 时间线（v0.8.0）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 02:20 | listBackups/restoreBackup 支持技能备份 | `test/backup-skill.test.mjs` 4 pass |
+| 2026-12-16 02:25 | 前端「备份」按钮与还原弹窗 | 全量 138 tests；verify-ui 29/29 |
+
+### 回退（v0.8.0）
+- 回退到 v0.7.0：`git checkout v0.7.0`
+
+---
+
 ## v0.7.0 — 2026-12-16（MCP 导入：14 个 Agent 配置来源）
 
 ### Added
