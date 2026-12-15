@@ -5,6 +5,38 @@
 
 ---
 
+## v0.5.5 — 2026-12-16（MCP 启停接入 UI，自家行）
+
+### Added
+- MCP 卡片新增「停用/启用」按钮：调用 `POST /action {op:'mcp.toggle', serverName, disabled}`，仅对自家具名行 `pstack-triad-mcp-*` 显示；卡片同时显示「已停用」标记。
+  证据：`plugin/client.js` 的 ItemCard 与 doToggle(kind, it)；`test/mcp-toggle.test.mjs` 3 pass；全量 `node --test` → tests 120 / pass 119 / fail 0 / skipped 1。
+  原因：后端 `mcp.toggle` 早已存在但 UI 没接按钮——市场对比中竞品都有 MCP 启停。
+  影响：停用仅在 profile 的 `cordis.patch.yml` 中给该行加 `disabled: true`（写前备份、写后回读校验），可随时恢复；旧配置可用。
+
+### Changed
+- 技能启停回调统一成 `doToggle(kind, it)`（skill.toggle / mcp.toggle 共用入口）。
+  证据：`plugin/client.js`。
+  原因：保持一处写入口。
+  影响：无。
+
+### Fixed / Removed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.5.5）
+- `node --test test/*.test.mjs` → tests 120 / pass 119 / fail 0 / skipped 1
+- `node tools/verify-ui.mjs` → pass=29 fail=0
+
+### 时间线（v0.5.5）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 01:20 | 把 mcp.toggle 接到 ItemCard + doToggle | `test/mcp-toggle.test.mjs` 3 pass |
+| 2026-12-16 01:25 | 全量测试与 verify-ui 基线 | tests 120 / fail 0；verify-ui 29/29 |
+
+### 回退（v0.5.5）
+- 回退到 v0.5.4：`git checkout v0.5.4`；已写入的 `disabled: true` 需手动清掉。
+
+---
+
 ## v0.5.4 — 2026-12-16（技能启停：写 frontmatter disable-model-invocation，可逆）
 
 ### Added

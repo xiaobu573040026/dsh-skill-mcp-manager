@@ -272,7 +272,8 @@ window.__ModuleLoader__.load({
         h('div', { className: 'scm-card-foot' },
           h(Btn, { onClick: function () { p.onDetail(kind, it); } }, '详情'),
           key ? h(Btn, { kind: 'danger', onClick: function () { p.onUninstall(kind, it, key); } }, '卸载') : h('span', { className: 'scm-note' }, builtin ? '随宿主提供' : '随插件提供'),
-          kind === 'skill' && it.path && it.writeState !== 'virtual' ? h(Btn, { onClick: function () { p.onToggle(it); } }, it.disabled ? '启用' : '停用') : null,
+          kind === 'skill' && it.path && it.writeState !== 'virtual' ? h(Btn, { onClick: function () { p.onToggle(kind, it); } }, it.disabled ? '启用' : '停用') : null,
+          kind === 'mcp' && it.id && String(it.id).indexOf('pstack-triad-mcp-') === 0 ? h(Btn, { onClick: function () { p.onToggle(kind, it); } }, it.disabled ? '启用' : '停用') : null,
           kind === 'mcp' && it.disabled ? h('span', { className: 'scm-note' }, '停用') : null));
     }
 
@@ -341,7 +342,7 @@ window.__ModuleLoader__.load({
               h('h3', { className: 'scm-section-title' }, sec.title),
               h('span', { className: 'scm-section-note' }, sec.note + ' · ' + sec.items.length + ' 个')),
             h('div', { className: 'scm-grid' }, sec.items.map(function (m) {
-              return h(ItemCard, { key: m.serverName || m.id, kind: 'mcp', item: m, state: p.data, onDetail: p.onDetail, onUninstall: p.onUninstall });
+              return h(ItemCard, { key: m.serverName || m.id, kind: 'mcp', item: m, state: p.data, onDetail: p.onDetail, onUninstall: p.onUninstall, onToggle: p.onToggle });
             })));
         }));
     }
@@ -588,12 +589,21 @@ window.__ModuleLoader__.load({
           .then(function () { toast('ok', '已卸载 ' + cb.name); load(); })
           .catch(function (e) { toast('bad', '卸载失败：' + String((e && e.message) || e)); });
       }
-      function doToggleSkill(it) {
-        if (!it || !it.path) return;
-        var want = !it.disabled;
-        postJson('/action', { op: 'skill.toggle', path: it.path, disabled: want })
-          .then(function () { toast('ok', (want ? '已停用 ' : '已启用 ') + it.name); load(); })
-          .catch(function (e) { toast('bad', '失败：' + String((e && e.message) || e)); });
+      function doToggle(kind, it) {
+        if (!it) return;
+        if (kind === 'skill') {
+          if (!it.path) return;
+          var want = !it.disabled;
+          postJson('/action', { op: 'skill.toggle', path: it.path, disabled: want })
+            .then(function () { toast('ok', (want ? '已停用 ' : '已启用 ') + it.name); load(); })
+            .catch(function (e) { toast('bad', '失败：' + String((e && e.message) || e)); });
+        } else if (kind === 'mcp') {
+          if (!it.serverName || !it.id || String(it.id).indexOf('pstack-triad-mcp-') !== 0) return;
+          var wantM = !it.disabled;
+          postJson('/action', { op: 'mcp.toggle', serverName: it.serverName, disabled: wantM })
+            .then(function () { toast('ok', (wantM ? '已停用 ' : '已启用 ') + it.serverName); load(); })
+            .catch(function (e) { toast('bad', '失败：' + String((e && e.message) || e)); });
+        }
       }
       function openDetail(kind, it) { setDetail({ kind: kind, item: it }); }
 
@@ -608,8 +618,8 @@ window.__ModuleLoader__.load({
       ];
       var body = null;
       if (!data) body = busy ? h(Empty, { title: '正在扫描…', hint: '读取技能 / MCP / 规则清单' }) : h(Empty, { title: '没有数据', hint: err || '点右上角「刷新」重试' });
-      else if (tab === 'skills') body = h(SkillsPane, { data: data, onDetail: openDetail, onUninstall: askUninstall, onToggle: doToggleSkill });
-      else if (tab === 'mcp') body = h(McpPane, { data: data, onDetail: openDetail, onUninstall: askUninstall });
+      else if (tab === 'skills') body = h(SkillsPane, { data: data, onDetail: openDetail, onUninstall: askUninstall, onToggle: doToggle });
+      else if (tab === 'mcp') body = h(McpPane, { data: data, onDetail: openDetail, onUninstall: askUninstall, onToggle: doToggle });
       else if (tab === 'rules') body = h(RulesPane, { data: data });
       else body = h(DiscoverPane, { data: data, onInstalled: load, toast: toast });
 
