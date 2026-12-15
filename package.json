@@ -1,6 +1,6 @@
 {
   "name": "pstack-triad",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "技能 MCP 管理（DSH 扩展管理器）：技能 / MCP / 规则的发现、分类、图标、体检与受控写入；含宿主插件（systemPrompt 注入 + /pstack-triad/api 路由）与浏览器 half（技能 MCP 管理 UI）。",
   "type": "module",
   "bin": {
