@@ -5,6 +5,45 @@
 
 ---
 
+## v0.6.0 — 2026-12-16（技能 CRUD：新建/编辑/删除）
+
+### Added
+- 技能页新增「＋ 新建技能」按钮：`POST /action {op:'skill.create', name, description, body}` 在 `~/.dsh/skills/<name>/SKILL.md` 生成标准 frontmatter 文件。
+  证据：`lib/actions.mjs` 的 `actSkillFile`；`test/skill-crud.test.mjs` 6 pass。
+  原因：竞品（awoodwhale、max-null、j62268781-alt）都有技能新建/编辑/删除；本插件此前只有查看与启停。
+  影响：只写用户级技能根 `~/.dsh/skills`，不碰插件/宿主/其他 Agent 目录；新技能在下次扫描（15 秒/窗口聚焦）出现。
+
+- 技能详情弹窗（仅 `source === 'user-dsh'` 的技能）新增「编辑」「删除」：
+  编辑 = `GET /skill/read` 取全文 → 弹窗 textarea 保存 → `skill.update`（写前 snapshot `.bak`，写后校验 frontmatter）；
+  删除 = 确认后 `skill.delete`，只删 `SKILL.md`，同目录留 `SKILL.md.bak-pstack-triad-manual-<时间戳>` 可手动恢复。
+  证据：`plugin/client.js` 的 openEditSkill / saveSkillBox / askDeleteSkill；`plugin/api.js` 的 `/skill/read`；`test/skill-crud.test.mjs`。
+  原因：同缺口。
+  影响：越界路径（不在 ~/.dsh/skills 内）被 `assertUserSkillFile` 拒绝（REFUSE）。
+
+### Changed
+- 版本判据纠正：v0.5.4–v0.5.6 的新增功能本应升 MINOR；本轮起按模板用 0.6.0。
+  证据：`work/refs/github-交付模板.md` 第一节（MINOR = 新增工具/视图/机制且旧配置可用）。
+  原因：模板要求。
+  影响：无行为变化，仅版本号语义。
+
+### Fixed / Removed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.6.0）
+- `node --test test/*.test.mjs` → tests 129 / pass 128 / fail 0 / skipped 1
+- `node tools/verify-ui.mjs` → pass=29 fail=0
+
+### 时间线（v0.6.0）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 01:40 | 实现 actSkillFile（create/update/delete）+ /skill/read | `test/skill-crud.test.mjs` 6 pass |
+| 2026-12-16 01:55 | 前端接入新建按钮与编辑/删除弹窗 | verify-ui 29/29；全量 129 tests |
+
+### 回退（v0.6.0）
+- 回退到 v0.5.6：`git checkout v0.5.6`；已创建/修改的技能文件需手工还原（同目录 `.bak-pstack-triad-manual-*`）。
+
+---
+
 ## v0.5.6 — 2026-12-16（技能多来源：13 个 Agent 目录）
 
 ### Added

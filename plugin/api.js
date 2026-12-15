@@ -247,6 +247,19 @@ export function mountApi(webServer, opts) {
   };
   mount('/state', async (req, res) => sendJson(res, 200, buildState(opts)));
   mount('/rescan', async (req, res) => sendJson(res, 200, buildState(opts)));
+  /* 读一个用户级 SKILL.md 的全文（编辑弹窗用）。只允许 opts.dshHome/skills 根内的 SKILL.md。 */
+  mount('/skill/read', async (req, res) => {
+    const url = new URL(String(req.url || '/'), 'http://127.0.0.1');
+    const p = String(url.searchParams.get('path') || '');
+    try {
+      const root = path.resolve(opts.dshHome, 'skills');
+      const abs = path.resolve(p);
+      if (path.basename(abs).toLowerCase() !== 'skill.md') throw new Error('path 必须是 SKILL.md 文件');
+      if (!abs.startsWith(root + path.sep)) throw new Error('REFUSE: 只允许用户级技能根内的 SKILL.md');
+      const content = fs.readFileSync(abs, 'utf8');
+      sendJson(res, 200, { ok: true, path: abs, content });
+    } catch (error) { sendJson(res, 400, { ok: false, error: String((error && error.message) || error) }); }
+  });
   mount('/events', async (req, res) => {
     const url = new URL(String(req.url || '/'), 'http://127.0.0.1');
     const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit')) || 20));

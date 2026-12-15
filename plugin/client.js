@@ -304,6 +304,7 @@ window.__ModuleLoader__.load({
       if (origin !== 'third-party') sections.push({ id: 'builtin', title: '内置技能', note: '随 DSH 宿主或官方插件提供', items: builtin });
       if (origin !== 'builtin') sections.push({ id: 'third-party', title: '第三方技能', note: '由插件或市场安装', items: third });
       return h('div', null,
+        h('div', { style: { padding: '0 24px 6px' } }, h(Btn, { onClick: p.onNew }, '＋ 新建技能')),
         h(Toolbar, { q: q, onQ: setQ, origin: origin, onOrigin: setOrigin, category: category, onCategory: setCategory, categories: cats, placeholder: '搜索技能名称、描述或来源…' }),
         used(p.data) ? h('div', { className: 'scm-banner' }, '技能来源：宿主内置 + 插件自带 + 用户/项目扫描根；可卸载项来自市场台账。') : null,
         list.length === 0 ? h(Empty, { title: '没有匹配的技能', hint: '换个关键词，或切换来源 / 分类筛选。' }) : sections.map(function (sec) {
@@ -528,6 +529,8 @@ window.__ModuleLoader__.load({
       return h(Modal, { open: true, title: name || '详情', onClose: p.onClose,
         footer: [
           h(Btn, { key: 'c', onClick: p.onClose }, '关闭'),
+          kind === 'skill' && it.source === 'user-dsh' && it.path ? h(Btn, { key: 'e', onClick: function () { p.onClose(); p.onEdit(it); } }, '编辑') : null,
+          kind === 'skill' && it.source === 'user-dsh' && it.path ? h(Btn, { key: 'x', kind: 'danger', onClick: function () { p.onClose(); p.onDelete(it); } }, '删除') : null,
           key ? h(Btn, { key: 'u', kind: 'danger', onClick: function () { p.onClose(); p.onUninstall(kind, it, key); } }, '卸载') : null
         ] },
         h('dl', { className: 'scm-kv' }, rows.map(function (r, i) {
@@ -544,6 +547,7 @@ window.__ModuleLoader__.load({
       var dets = useState(null); var detail = dets[0], setDetail = dets[1];
       var cfs = useState(null); var confirmBox = cfs[0], setConfirmBox = cfs[1];
       var tts = useState([]); var toasts = tts[0], setToasts = tts[1];
+      var sbs = useState(null); var skillBox = sbs[0], setSkillBox = sbs[1];
 
       function toast(tone, text) {
         var id = String(Date.now()) + '-' + String(Math.random());
@@ -585,6 +589,12 @@ window.__ModuleLoader__.load({
         if (!confirmBox) return;
         var cb = confirmBox;
         setConfirmBox(null);
+        if (cb.action === 'skill-delete') {
+          postJson('/action', { op: 'skill.delete', path: cb.path })
+            .then(function () { toast('ok', '已删除 ' + cb.name); load(); })
+            .catch(function (e) { toast('bad', '删除失败：' + String((e && e.message) || e)); });
+          return;
+        }
         postJson('/market/do', { action: 'uninstall', key: cb.key })
           .then(function () { toast('ok', '已卸载 ' + cb.name); load(); })
           .catch(function (e) { toast('bad', '卸载失败：' + String((e && e.message) || e)); });
@@ -605,6 +615,30 @@ window.__ModuleLoader__.load({
             .catch(function (e) { toast('bad', '失败：' + String((e && e.message) || e)); });
         }
       }
+      function openNewSkill() { setSkillBox({ mode: 'new', name: '', description: '', body: '' }); }
+      function openEditSkill(it) {
+        if (!it || !it.path) return;
+        getJson(PREFIX + '/skill/read?path=' + encodeURIComponent(it.path))
+          .then(function (j) { setSkillBox({ mode: 'edit', path: it.path, name: it.name, content: j.content || '' }); })
+          .catch(function (e) { toast('bad', '读取失败：' + String((e && e.message) || e)); });
+      }
+      function saveSkillBox() {
+        if (!skillBox) return;
+        var b = skillBox;
+        if (b.mode === 'new') {
+          postJson('/action', { op: 'skill.create', name: b.name, description: b.description, body: b.body })
+            .then(function () { setSkillBox(null); toast('ok', '已创建 ' + b.name); load(); })
+            .catch(function (e) { toast('bad', '失败：' + String((e && e.message) || e)); });
+        } else {
+          postJson('/action', { op: 'skill.update', path: b.path, content: b.content })
+            .then(function () { setSkillBox(null); toast('ok', '已保存 ' + b.name); load(); })
+            .catch(function (e) { toast('bad', '失败：' + String((e && e.message) || e)); });
+        }
+      }
+      function askDeleteSkill(it) {
+        if (!it || !it.path) return;
+        setConfirmBox({ action: 'skill-delete', name: it.name, path: it.path });
+      }
       function openDetail(kind, it) { setDetail({ kind: kind, item: it }); }
 
       var skills = mergeSkills((data && data.skills) || []);
@@ -618,7 +652,7 @@ window.__ModuleLoader__.load({
       ];
       var body = null;
       if (!data) body = busy ? h(Empty, { title: '正在扫描…', hint: '读取技能 / MCP / 规则清单' }) : h(Empty, { title: '没有数据', hint: err || '点右上角「刷新」重试' });
-      else if (tab === 'skills') body = h(SkillsPane, { data: data, onDetail: openDetail, onUninstall: askUninstall, onToggle: doToggle });
+      else if (tab === 'skills') body = h(SkillsPane, { data: data, onDetail: openDetail, onUninstall: askUninstall, onToggle: doToggle, onNew: openNewSkill });
       else if (tab === 'mcp') body = h(McpPane, { data: data, onDetail: openDetail, onUninstall: askUninstall, onToggle: doToggle });
       else if (tab === 'rules') body = h(RulesPane, { data: data });
       else body = h(DiscoverPane, { data: data, onInstalled: load, toast: toast });
@@ -642,13 +676,27 @@ window.__ModuleLoader__.load({
         h('div', { className: 'scm-main' },
           err ? h('div', { className: 'scm-banner' }, '加载失败：' + err) : null,
           body),
-        detail ? h(DetailModal, { detail: detail, state: data, onClose: function () { setDetail(null); }, onUninstall: askUninstall }) : null,
-        h(Modal, { open: !!confirmBox, title: confirmBox ? ('卸载 ' + confirmBox.name) : '确认', onClose: function () { setConfirmBox(null); },
+        detail ? h(DetailModal, { detail: detail, state: data, onClose: function () { setDetail(null); }, onUninstall: askUninstall, onEdit: openEditSkill, onDelete: askDeleteSkill }) : null,
+        skillBox ? h(Modal, { open: true, title: skillBox.mode === 'new' ? '新建技能' : ('编辑 ' + (skillBox.name || '')), onClose: function () { setSkillBox(null); },
+          footer: [
+            h(Btn, { key: 'c', onClick: function () { setSkillBox(null); } }, '取消'),
+            h(Btn, { key: 's', onClick: saveSkillBox }, '保存')
+          ] },
+          skillBox.mode === 'new'
+            ? h('div', null,
+                h('input', { type: 'text', placeholder: '技能名（字母数字 . _ -）', value: skillBox.name, onChange: function (e) { setSkillBox(Object.assign({}, skillBox, { name: e.target.value })); }, style: { width: '100%', marginBottom: '8px' } }),
+                h('input', { type: 'text', placeholder: '描述', value: skillBox.description, onChange: function (e) { setSkillBox(Object.assign({}, skillBox, { description: e.target.value })); }, style: { width: '100%', marginBottom: '8px' } }),
+                h('textarea', { rows: 8, placeholder: '正文（Markdown）', value: skillBox.body, onChange: function (e) { setSkillBox(Object.assign({}, skillBox, { body: e.target.value })); }, style: { width: '100%' } }))
+            : h('textarea', { rows: 18, value: skillBox.content, onChange: function (e) { setSkillBox(Object.assign({}, skillBox, { content: e.target.value })); }, style: { width: '100%' } })
+        ) : null,
+        h(Modal, { open: !!confirmBox, title: confirmBox ? (confirmBox.action === 'skill-delete' ? ('删除 ' + confirmBox.name) : ('卸载 ' + confirmBox.name)) : '确认', onClose: function () { setConfirmBox(null); },
           footer: [
             h(Btn, { key: 'c', onClick: function () { setConfirmBox(null); } }, '取消'),
-            h(Btn, { key: 'u', kind: 'danger', onClick: doUninstall }, '确认卸载')
+            h(Btn, { key: 'u', kind: 'danger', onClick: doUninstall }, confirmBox && confirmBox.action === 'skill-delete' ? '确认删除' : '确认卸载')
           ] },
-          confirmBox ? h('div', null, '将卸载这个' + (confirmBox.kind === 'skill' ? '技能' : ' MCP 服务器') + '。操作会写入当前 profile（保留备份），但不会删除其它 profile 的同名条目。', h('div', { className: 'scm-pre' }, confirmBox.key)) : null),
+          confirmBox ? (confirmBox.action === 'skill-delete'
+            ? h('div', null, '将删除这个技能的 SKILL.md（先在同目录留一份 .bak 备份，可手动恢复）。', h('div', { className: 'scm-pre' }, confirmBox.name))
+            : h('div', null, '将卸载这个' + (confirmBox.kind === 'skill' ? '技能' : ' MCP 服务器') + '。操作会写入当前 profile（保留备份），但不会删除其它 profile 的同名条目。', h('div', { className: 'scm-pre' }, confirmBox.key))) : null),
         h(Toasts, { items: toasts }));
     }
 
