@@ -5,6 +5,36 @@
 
 ---
 
+## v0.23.4 — 2026-12-16（patch 写入加读-写一致性校验）
+
+### Fixed
+- `writeAtomic` 新增可选 `expected` 参数：rename 前复核文件仍等于"读到的原文"，不一致则拒绝覆盖——避免与 DSH Settings/HMR 并发写时后写覆盖先写（triad/02:473 指出的风险）。
+  证据：`lib/actions.mjs` 的 5 处 patch 写入（mcp add/remove/toggle、skill-root add/remove）传入读取时的原文；新增 `test/concurrent-write.test.mjs`。
+  原因：能力审计对照 DSH 官方机制文档发现本插件无 baseRevision，只有写后回读。
+  影响：正常写入行为不变（全量 192 pass）；冲突时拒绝并删 tmp，不留半截文件。
+
+### 验证边界（诚实标注）
+- 已验证：正常写入路径无回归；两次独立调用之间外部改动 patch 时第二调用读到最新并保留外部改动；无 tmp 残留。
+- 未做：同一次调用内"读后→rename 前"精确注入外部写的冲突分支单测（writeAtomic 非导出，注入成本高）。该分支目前仅代码审查，标"已修复未完全验证"。
+
+### Changed / Removed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.23.4）
+- `node --test test/*.test.mjs` → tests 193 / pass 192 / fail 0 / skipped 1
+- `node tools/verify-ui.mjs` → pass=37 fail=0
+
+### 时间线（v0.23.4）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 19:20 | 对照 triad/02:473 发现无并发校验 | writeAtomic 无 expected |
+| 2026-12-16 19:28 | 加 expected 校验 + 2 条回归 | 全量 192 pass；冲突分支标未完全验证 |
+
+### 回退（v0.23.4）
+- 回退到 v0.23.3：`git checkout v0.23.3`
+
+---
+
 ## v0.23.3 — 2026-12-16（修正过时的重启提示）
 
 ### Fixed
