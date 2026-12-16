@@ -5,6 +5,34 @@
 
 ---
 
+## v0.14.0 — 2026-12-16（MCP 重连：disable→enable）
+
+### Added
+- `mcp.reconnect`：对自家 MCP 行做 disable→enable 两次写入，让宿主 Loader 重新挂载服务器；原本 disabled 的行会 3 步恢复到 disabled 净状态。
+  证据：`lib/actions.mjs` 的 actMcp('reconnect')；`test/mcp-reconnect.test.mjs` 3 pass（启用/禁用/不存在）。
+  原因：竞品有「一键重连」；本插件此前只能启停，无法让连接已放弃的 MCP 恢复。
+  影响：只对 `pstack-triad-mcp-*` 自家行；重连后状态变化经 15 秒刷新或手动刷新可见。
+
+- MCP 卡片新增「重连」按钮（仅自家行且未停用时显示）。证据：`plugin/client.js` 的 doReconnect / onReconnect。
+
+### Changed / Fixed / Removed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.14.0）
+- `node --test test/*.test.mjs` → tests 155 / pass 155 / fail 0 / skipped 1
+- `node tools/verify-ui.mjs` → pass=31 fail=0
+
+### 时间线（v0.14.0）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 12:55 | 读竞品 reconnect.js 确认 toggle 两次方案 | dist/mcp/reconnect.js |
+| 2026-12-16 13:00 | 实现 mcp.reconnect + 卡片按钮 + 3 测试 | test/mcp-reconnect 3 pass |
+
+### 回退（v0.14.0）
+- 回退到 v0.13.0：`git checkout v0.13.0`
+
+---
+
 ## v0.13.0 — 2026-12-16（MCP 连接状态推断）
 
 ### Added

@@ -294,6 +294,7 @@ window.__ModuleLoader__.load({
           key ? h(Btn, { kind: 'danger', onClick: function () { p.onUninstall(kind, it, key); } }, '卸载') : h('span', { className: 'scm-note' }, builtin ? '随宿主提供' : '随插件提供'),
           kind === 'skill' && it.path && it.writeState !== 'virtual' ? h(Btn, { onClick: function () { p.onToggle(kind, it); } }, it.disabled ? '启用' : '停用') : null,
           kind === 'mcp' && it.id && String(it.id).indexOf('pstack-triad-mcp-') === 0 ? h(Btn, { onClick: function () { p.onToggle(kind, it); } }, it.disabled ? '启用' : '停用') : null,
+          kind === 'mcp' && it.id && String(it.id).indexOf('pstack-triad-mcp-') === 0 && !it.disabled ? h(Btn, { onClick: function () { p.onReconnect(it); } }, '重连') : null,
           kind === 'mcp' && it.disabled ? h('span', { className: 'scm-note' }, '停用') : null));
     }
 
@@ -364,7 +365,7 @@ window.__ModuleLoader__.load({
               h('h3', { className: 'scm-section-title' }, sec.title),
               h('span', { className: 'scm-section-note' }, sec.note + ' · ' + sec.items.length + ' 个')),
             h('div', { className: 'scm-grid' }, sec.items.map(function (m) {
-              return h(ItemCard, { key: m.serverName || m.id, kind: 'mcp', item: m, state: p.data, onDetail: p.onDetail, onUninstall: p.onUninstall, onToggle: p.onToggle });
+              return h(ItemCard, { key: m.serverName || m.id, kind: 'mcp', item: m, state: p.data, onDetail: p.onDetail, onUninstall: p.onUninstall, onToggle: p.onToggle, onReconnect: p.onReconnect });
             })));
         }));
     }
@@ -642,6 +643,12 @@ window.__ModuleLoader__.load({
             .catch(function (e) { toast('bad', '失败：' + String((e && e.message) || e)); });
         }
       }
+      function doReconnect(it) {
+        if (!it || !it.serverName || !it.id || String(it.id).indexOf('pstack-triad-mcp-') !== 0) return;
+        postJson('/action', { op: 'mcp.reconnect', serverName: it.serverName })
+          .then(function () { toast('ok', '已重连 ' + it.serverName); load(); })
+          .catch(function (e) { toast('bad', '重连失败：' + String((e && e.message) || e)); });
+      }
       function openConflicts() {
         setConflictBox({ conflicts: (data && data.conflicts) || [], errors: (data && data.errors) || [] });
       }
@@ -719,7 +726,7 @@ window.__ModuleLoader__.load({
       var body = null;
       if (!data) body = busy ? h(Empty, { title: '正在扫描…', hint: '读取技能 / MCP / 规则清单' }) : h(Empty, { title: '没有数据', hint: err || '点右上角「刷新」重试' });
       else if (tab === 'skills') body = h(SkillsPane, { data: data, onDetail: openDetail, onUninstall: askUninstall, onToggle: doToggle, onNew: openNewSkill, onModelView: openModelView });
-      else if (tab === 'mcp') body = h(McpPane, { data: data, onDetail: openDetail, onUninstall: askUninstall, onToggle: doToggle, onImport: openMcpImport, onTools: openMcpTools });
+      else if (tab === 'mcp') body = h(McpPane, { data: data, onDetail: openDetail, onUninstall: askUninstall, onToggle: doToggle, onImport: openMcpImport, onTools: openMcpTools, onReconnect: doReconnect });
       else if (tab === 'rules') body = h(RulesPane, { data: data });
       else body = h(DiscoverPane, { data: data, onInstalled: load, toast: toast });
 
