@@ -5,6 +5,25 @@
 
 ---
 
+## v0.21.1 — 2026-12-16（技能页自证数据来源）
+
+### Changed
+- 技能页顶部固定显示来源说明：只列 DSH 实际加载的技能（宿主内置 + 插件自带 + ~/.dsh/skills + 项目 .dsh/.agents），并明示不列 Claude/Codex/CodeBuddy 等其他客户端目录（对 DSH 不生效）。
+  证据：`plugin/client.js` 技能页 banner；全量 `node --test` → tests 184 / pass 183 / fail 0。
+  原因：用户多次反馈界面仍看到 codebuddy 技能。实测确认当前代码（src/发布/DSH node_modules 三处均 v0.21.0）buildState 输出 25 个技能、0 个 codebuddy 条目——问题在于运行界面可能是旧缓存。固定来源说明让用户一眼可核对版本（头部 v0.21.1）与数据范围。
+
+### Added / Fixed / Removed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.21.1）
+- `node --test test/*.test.mjs` → tests 184 / pass 183 / fail 0 / skipped 1
+- `node tools/verify-ui.mjs` → pass=34 fail=0
+
+### 回退（v0.21.1）
+- 回退到 v0.21.0：`git checkout v0.21.0`
+
+---
+
 ## v0.21.0 — 2026-12-16（技能列表只显示 DSH 实际加载的来源）
 
 ### Removed

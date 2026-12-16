@@ -340,6 +340,7 @@ window.__ModuleLoader__.load({
       return h('div', null,
         h('div', { style: { padding: '0 24px 6px' } }, h(Btn, { onClick: p.onNew }, '＋ 新建技能'), ' ', h(Btn, { onClick: p.onModelView }, '模型视角')),
         h(Toolbar, { q: q, onQ: setQ, origin: origin, onOrigin: setOrigin, category: category, onCategory: setCategory, scope: scope, onScope: setScope, categories: cats, placeholder: '搜索技能名称、描述或来源…' }),
+        h('div', { className: 'scm-banner' }, '只显示 DSH 实际加载的技能：宿主内置 + 插件自带 + ~/.dsh/skills + 项目 .dsh/.agents。不列 Claude/Codex/CodeBuddy 等其他客户端目录（它们对 DSH 不生效）。'),
         used(p.data) ? h('div', { className: 'scm-banner' }, '技能来源：宿主内置 + 插件自带 + 用户/项目扫描根；可卸载项来自市场台账。') : null,
         list.length === 0 ? h(Empty, { title: '没有匹配的技能', hint: '换个关键词，或切换来源 / 分类筛选。' }) : sections.map(function (sec) {
           if (!sec.items.length) return null;
