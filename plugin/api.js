@@ -172,20 +172,7 @@ export function buildState(opts) {
       { dir: path.join(process.cwd(), '.dsh', 'skills'), source: 'project-dsh', profile: '(project)' },
       { dir: path.join(process.cwd(), '.agents', 'skills'), source: 'project-agents', profile: '(project)' },
     ];
-    /* 其他 coding agent 的技能目录（参照 @awoodwhale 的 15 来源清单；DSH/通用已在上面的 roots，同名时已有来源优先）。 */
-    const AGENT_HOME_SOURCES = [
-      ['claude', '.claude'], ['codex', '.codex'], ['gemini', '.gemini'], ['cursor', '.cursor'],
-      ['copilot', '.copilot'], ['opencode', '.config/opencode'], ['windsurf', '.codeium/windsurf'],
-      ['trae', '.trae'], ['qoder', '.qoder'], ['roo', '.roo'], ['codebuddy', '.codebuddy'],
-      ['workbuddy', '.workbuddy'], ['openclaw', '.openclaw'],
-    ];
-    for (const pair of AGENT_HOME_SOURCES) roots.push({ dir: path.join(os.homedir(), pair[1], 'skills'), source: 'user-' + pair[0], profile: '(user)' });
-    const AGENT_PROJECT_SOURCES = [
-      ['claude', '.claude'], ['codex', '.codex'], ['gemini', '.gemini'], ['cursor', '.cursor'],
-      ['copilot', '.github'], ['opencode', '.opencode'], ['windsurf', '.windsurf'], ['trae', '.trae'],
-      ['qoder', '.qoder'], ['roo', '.roo'], ['codebuddy', '.codebuddy'], ['workbuddy', '.workbuddy'],
-    ];
-    for (const pair of AGENT_PROJECT_SOURCES) roots.push({ dir: path.join(process.cwd(), pair[1], 'skills'), source: 'project-' + pair[0], profile: '(project)' });
+    /* 只列 DSH 自己真实会加载的技能根：宿主内置 + profile + user/project 的 .dsh/.agents。不列其他客户端目录（那些对 DSH 不生效）。 */
     for (const root of roots) {
       let found = [];
       try { found = scanSkillsDir(root.dir, root.source); } catch { found = []; }

@@ -4,29 +4,27 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const home = fs.mkdtempSync(path.join(os.tmpdir(), 'pstack-agent-src-'));
-const mk = (name, extra) => { const d = path.join(home, extra, 'skills', name); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'SKILL.md'), '---\nname: ' + name + '\ndescription: from ' + extra + '\n---\n\nbody\n'); };
-mk('claude-skill', '.claude');
-mk('codex-skill', '.codex');
-mk('cursor-skill', '.cursor');
-process.env.USERPROFILE = home;
-const { buildState } = await import('../plugin/api.js');
-const st = buildState({ dshHome: path.join(home, '.dsh'), stateDir: path.join(home, '.dsh', 'state', 'pstack-triad') });
+// 回归：插件给 DSH 用，只列 DSH 真实会加载的技能根；其他客户端目录不得混入。
+const tmp = fs.mkdtempSync(path.join('C:/Users/SGY666/Desktop/Note11Tpro/work/tmp', 'pstack-srcscope-'));
+const home = path.join(tmp, 'home');
+fs.mkdirSync(path.join(home, '.codebuddy', 'skills', 'fake-skill'), { recursive: true });
+fs.writeFileSync(path.join(home, '.codebuddy', 'skills', 'fake-skill', 'SKILL.md'), '---\nname: fake-skill\ndescription: from codebuddy\n---\n\nbody\n');
 
-test('claude/codex/cursor 三个新来源都在扫描结果里', () => {
-  const by = Object.fromEntries(st.skills.map((s) => [s.name, s]));
-  assert.equal(by['claude-skill'] && by['claude-skill'].source, 'user-claude');
-  assert.equal(by['codex-skill'] && by['codex-skill'].source, 'user-codex');
-  assert.equal(by['cursor-skill'] && by['cursor-skill'].source, 'user-cursor');
+const apiPath = 'file:///' + path.join(process.cwd(), 'plugin', 'api.js').replace(/\\/g, '/');
+
+test('DSH 用户技能目录照常列出，其他客户端技能不混入', async () => {
+  const dsh = path.join(tmp, 'dsh');
+  fs.mkdirSync(path.join(dsh, 'skills', 'real-skill'), { recursive: true });
+  fs.writeFileSync(path.join(dsh, 'skills', 'real-skill', 'SKILL.md'), '---\nname: real-skill\ndescription: dsh\n---\n\nbody\n');
+  const { buildState } = await import(apiPath);
+  const oldHome = process.env.USERPROFILE;
+  process.env.USERPROFILE = home;
+  try {
+    const st = buildState({ dshHome: dsh, stateDir: path.join(dsh, 'state') });
+    assert.ok(st.skills.some((s) => s.name === 'real-skill'));
+    assert.equal(st.skills.some((s) => s.name === 'fake-skill'), false, 'codebuddy 技能不应出现在 DSH 列表');
+    assert.equal(st.skills.some((s) => String(s.source).startsWith('user-codebuddy')), false);
+  } finally { process.env.USERPROFILE = oldHome; }
 });
 
-test('多 Agent 来源的技能原因为 third-party（不是 builtin）', () => {
-  const s = st.skills.find((x) => x.name === 'claude-skill');
-  assert.equal(s.origin, 'third-party');
-});
-
-test('未安装的 agent 目录不产生条目', () => {
-  assert.equal(st.skills.some((x) => x.source === 'user-gemini'), false);
-});
-
-test.after(() => { try { fs.rmSync(home, { recursive: true, force: true }); } catch {} });
+test.after(() => { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {} });

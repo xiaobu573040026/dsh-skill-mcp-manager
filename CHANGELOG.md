@@ -5,6 +5,32 @@
 
 ---
 
+## v0.21.0 — 2026-12-16（技能列表只显示 DSH 实际加载的来源）
+
+### Removed
+- 移除 v0.5.6 加入的 13 个其他客户端技能扫描根（claude/codex/cursor/copilot/opencode/windsurf/trae/qoder/roo/codebuddy/workbuddy/openclaw）。
+  证据：`plugin/api.js` 删除 AGENT_HOME_SOURCES / AGENT_PROJECT_SOURCES 两块；`test/skills-sources.test.mjs` 回归断言 codebuddy 技能不再出现 → pass。
+  原因：用户指出——插件是给 DSH 用的，其他客户端的技能目录 DSH 根本不加载（实测 ~/.codebuddy/skills 有 64 个目录，当前会话可用技能里一个都没有），展示它们既不生效又误导。
+  影响：技能页只显示 DSH 真实会加载的来源（宿主内置 + profile + .dsh/.agents 用户与项目根）。规则页无变化——本来就只显示 DSH 通过 systemPrompt.section() 注入的规则。
+
+### Added / Changed / Fixed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.21.0）
+- `node --test test/*.test.mjs` → tests 184 / pass 183 / fail 0 / skipped 1
+- `node tools/verify-ui.mjs` → pass=34 fail=0
+
+### 时间线（v0.21.0）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 14:20 | 用户质疑跨客户端技能的加载效果与意义 | 实测确认不生效，决定移除 |
+| 2026-12-16 14:25 | 删除扫描根 + 作用域回归测试 | 回归 pass，全量 183 pass |
+
+### 回退（v0.21.0）
+- 回退到 v0.20.3：`git checkout v0.20.3`
+
+---
+
 ## v0.20.3 — 2026-12-16（过滤规则未生效的诚实提示）
 
 ### Fixed
