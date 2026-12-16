@@ -5,6 +5,31 @@
 
 ---
 
+## v0.9.1 — 2026-12-16（修：buildState 丢 disabled 字段）
+
+### Fixed
+- `buildState` 的 profile 技能条目漏带 `disabled`（与 `sha8`）字段：api.js 用显式字段构造 out.skills 时没包含 scanSkillsDir 返回的 disabled。
+  证据：`plugin/api.js` 的 out.skills.push 加 `disabled: !!s.disabled, sha8: s.sha8 || null`；`test/api-state-disabled.test.mjs` 2 pass（修复前 disabled 为 undefined）。
+  原因：代码审查发现；scanSkillsDir 自 v0.5.4 起返回 disabled，但 api.js 构造输出时漏了字段。
+  影响：技能卡片「已停用」标签、模型视角名单、启停按钮文案；修复后 profile 技能正确显示停用状态。
+
+### Added / Changed / Removed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.9.1）
+- `node --test test/*.test.mjs` → tests 140 / pass 140 / fail 0 / skipped 1
+- `node tools/verify-ui.mjs` → pass=30 fail=0
+
+### 时间线（v0.9.1）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 09:15 | 代码审查发现 disabled 字段被丢 | test/api-state-disabled 2 pass |
+
+### 回退（v0.9.1）
+- 回退到 v0.9.0：`git checkout v0.9.0`
+
+---
+
 ## v0.9.0 — 2026-12-16（模型视角核对：技能可见性）
 
 ### Added

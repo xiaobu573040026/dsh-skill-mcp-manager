@@ -150,7 +150,7 @@ export function buildState(opts) {
       counts: { entries: p.entries.length, plugins: p.plugins.length, skills: p.skills.length, mcp: p.mcp.length, rules: p.rules.length },
       anomalies: p.anomalies || [],
     });
-    for (const s of p.skills) out.skills.push({ name: s.name, source: s.source, owner: s.owner, writeState: s.writeState, profile: p.profile, path: s.path, bytes: s.bytes, complete: !!s.complete, description: s.description || '', ...skillMeta(s) });
+    for (const s of p.skills) out.skills.push({ name: s.name, source: s.source, owner: s.owner, writeState: s.writeState, profile: p.profile, path: s.path, bytes: s.bytes, complete: !!s.complete, description: s.description || '', disabled: !!s.disabled, sha8: s.sha8 || null, ...skillMeta(s) });
     for (const m of p.mcp) out.mcp.push({ serverName: m.serverName, transport: m.transport, command: m.command, args: Array.isArray(m.args) ? m.args : null, env: m.env && typeof m.env === 'object' ? Object.keys(m.env) : null, line: m.line, disabled: !!m.disabled, profile: p.profile, id: m.id, owner: m.owner || null, ...mcpMeta(m) });
   }
   // ---- 额外技能来源：宿主自带（内置）+ 用户/项目扫描根（DSH filesystem provider 真实扫描根） ----
