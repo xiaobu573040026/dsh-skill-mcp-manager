@@ -5,6 +5,36 @@
 
 ---
 
+## v0.27.0 — 2026-12-16（用官方 restrict 隐藏 MCP 工具 schema，省 token）
+
+### Added
+- 竞品"省 token"卖点以**官方安全机制**实现：`tools.restrict({deny})` 让被过滤的 mcp__ 工具不进模型可见 schema（不同于 v0.25.0 的 pre-execute 只拦调用、不省 token）。
+  证据：`lib/mcp-restrict.mjs`（denyTools + createRestrictManager，6 条单测覆盖应用/幂等/释放/规则变化/fail-open）；`plugin/index.js` 镜像本机生产运行的 dsh-windows-mcp 生命周期（agent/created 应用、agent/disposed 释放、tools/change 重算、agent/pre-step 兜底且必回 next、插件 dispose releaseAll），5 条集成测试覆盖。
+  原因：能力审计里省 token 是竞品核心卖点中唯一未做的；找到 DSH 官方 restrict API（参照 dsh-windows-mcp/lib/index.js:804-1015），比 shadow monkeypatch 安全。
+  影响：opt-in——只有 filter.json 存在 deny 规则时才隐藏工具，无规则时零影响（不重复 restrict，防前缀缓存失效）。
+
+### 验证边界（诚实标注）
+- 已验证：6 单元 + 5 集成测试（生命周期、幂等、残留、waterfall 交回）；全量 216 tests / 215 pass。
+- 未验证：真实 DSH 运行时（本机 DSH 进程为 0）——机制镜像自本机生产运行的 dsh-windows-mcp 实现，但真实宿主加载后需再确认。若 restrict 行为异常，删掉 filter.json 的 deny 规则即失效。
+
+### Changed / Removed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.27.0）
+- `node --test test/*.test.mjs` → tests 216 / pass 215 / fail 0 / skipped 1
+- `node tools/verify-ui.mjs` → pass=38 fail=0
+
+### 时间线（v0.27.0）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 20:08 | 找到官方 tools.restrict 省 token 路径 | dsh-windows-mcp 生产实现 |
+| 2026-12-16 20:20 | 封装+接入+11 条测试 | 全量 215 pass |
+
+### 回退（v0.27.0）
+- 回退到 v0.26.0：`git checkout v0.26.0`
+
+---
+
 ## v0.26.0 — 2026-12-16（MCP 连接状态从推断升级为 DSH 真实值）
 
 ### Changed

@@ -24,6 +24,7 @@ import os from "node:os";
 import { fileURLToPath } from "node:url";
 import { mountApi } from "./api.js";
 import { makePreExecHandler } from "../lib/mcp-preexec.mjs";
+import { createRestrictManager } from "../lib/mcp-restrict.mjs";
 
 export const name = "pstack-triad-rules";
 
@@ -199,6 +200,29 @@ export function apply(ctx, rawConfig = {}) {
         } catch (error) { sink({ kind: 'filter-hook-error', error: String((error && error.message) || error) }); }
       });
     } catch (error) { sink({ kind: 'filter-hook-inject-error', error: String((error && error.message) || error) }); }
+
+    // ---------- MCP 工具 schema 隐藏（官方 tools.restrict，省 token；opt-in：仅在有 deny 规则时生效） ----------
+    // 镜像 dsh-windows-mcp 的成熟生命周期：agent/created 应用、agent/disposed 释放、tools/change 重算、
+    // agent/pre-step 兜底重算（且必须把 waterfall 交回 next）。插件 dispose 时 releaseAll 防 deny 残留。
+    try {
+      if (typeof ctx.on === 'function') {
+        const restrictMgr = createRestrictManager(
+          stateDir,
+          (agent) => { try { return (agent && agent.ctx && (agent.ctx.get ? agent.ctx.get('tools') : agent.ctx.tools)) || null; } catch { return null; } },
+          ctx.logger || console,
+        );
+        const hook = (event, handler) => { try { ctx.on(event, handler); } catch (e) { sink({ kind: 'restrict-hook-error', event, error: String((e && e.message) || e) }); } };
+        hook('agent/created', (payload) => { try { restrictMgr.applyToAgent(payload && payload.agent); } catch {} });
+        hook('agent/disposed', (payload) => { try { restrictMgr.release(payload && payload.agent); } catch {} });
+        hook('tools/change', () => { try { for (const a of restrictMgr.agents()) restrictMgr.applyToAgent(a); } catch {} });
+        hook('agent/pre-step', async (payload, next) => {
+          try { restrictMgr.applyToAgent(payload && payload.agent); } catch {}
+          return typeof next === 'function' ? next() : undefined;
+        });
+        try { ctx.effect(() => { try { restrictMgr.releaseAll(); } catch {} }, 'pstack-triad: restrict'); } catch {}
+        sink({ kind: 'restrict-hooks', ready: true });
+      } else { sink({ kind: 'restrict-no-ctx-on' }); }
+    } catch (error) { sink({ kind: 'restrict-hook-inject-error', error: String((error && error.message) || error) }); }
 
   let text = "";
   try {
