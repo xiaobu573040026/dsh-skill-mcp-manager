@@ -82,6 +82,10 @@ if (T.modelView) {
   const mv = T.modelView([{ name: 'a' }, { name: 'b', disabled: true }, { name: 'c', disabled: false }]);
   check('modelView 把 disabled 的技能归入 hidden', mv.visible.join(',') === 'a,c' && mv.hidden.join(',') === 'b', JSON.stringify(mv));
 } else check('导出 modelView', false);
+if (T.conflictSummary) {
+  const cs = T.conflictSummary([{ kind: 'mcp-server-dup', key: 'x', severity: 'error', where: ['a', 'b'] }, { kind: 'skill-name-dup', key: 'y', severity: 'warn', where: 'z' }]);
+  check('conflictSummary 错误用 ❌、警告用 ⚠️', cs.length === 2 && cs[0].indexOf('❌') === 0 && cs[1].indexOf('⚠️') === 0 && cs[0].indexOf('a, b') >= 0, JSON.stringify(cs));
+} else check('导出 conflictSummary', false);
 
 /* ---------- 组件渲染（假 react） ---------- */
 function renderComponent(name, fn, props) {

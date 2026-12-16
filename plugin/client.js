@@ -193,6 +193,16 @@ window.__ModuleLoader__.load({
         return hay.indexOf(qq) >= 0;
       });
     }
+    /** 冲突与扫描错误：转成便于展示的文本行（severity=error 加 ❌，其余 ⚠️）。 */
+    function conflictSummary(conflicts) {
+      var out = [];
+      (conflicts || []).forEach(function (c) {
+        if (!c) return;
+        var where = c.where ? [].concat(c.where).join(', ') : '';
+        out.push((c.severity === 'error' ? '❌ ' : '⚠️ ') + (c.kind || 'conflict') + ' · ' + (c.key || '') + (where ? ' — ' + where : ''));
+      });
+      return out;
+    }
     /** 模型视角核对：把技能按 disabled 分成「模型可见」与「已停用」两个名字数组。 */
     function modelView(skills) {
       var vis = [], hid = [];
@@ -561,6 +571,7 @@ window.__ModuleLoader__.load({
       var ibs = useState(null); var importBox = ibs[0], setImportBox = ibs[1];
       var bks = useState(null); var backupBox = bks[0], setBackupBox = bks[1];
       var mvs = useState(null); var modelBox = mvs[0], setModelBox = mvs[1];
+      var cbs = useState(null); var conflictBox = cbs[0], setConflictBox = cbs[1];
 
       function toast(tone, text) {
         var id = String(Date.now()) + '-' + String(Math.random());
@@ -627,6 +638,9 @@ window.__ModuleLoader__.load({
             .then(function () { toast('ok', (wantM ? '已停用 ' : '已启用 ') + it.serverName); load(); })
             .catch(function (e) { toast('bad', '失败：' + String((e && e.message) || e)); });
         }
+      }
+      function openConflicts() {
+        setConflictBox({ conflicts: (data && data.conflicts) || [], errors: (data && data.errors) || [] });
       }
       function openModelView() {
         setModelBox(modelView(mergeSkills((data && data.skills) || [])));
@@ -703,6 +717,7 @@ window.__ModuleLoader__.load({
             data ? h('span', { className: 'scm-stat' }, '技能 ' + skills.length) : null,
             data ? h('span', { className: 'scm-stat' }, 'MCP ' + mcps.length) : null,
             data && data.version ? h('span', { className: 'scm-stat' }, 'v' + data.version) : null,
+            data ? h(Btn, { onClick: openConflicts }, '冲突 ' + ((data.conflicts || []).length)) : null,
             h(Btn, { onClick: openBackups }, '备份'),
             h(Btn, { onClick: load, disabled: busy }, busy ? '扫描中…' : '刷新'))),
         h('div', { className: 'scm-tabs', role: 'tablist' }, tabs.map(function (t) {
@@ -760,6 +775,11 @@ window.__ModuleLoader__.load({
             h('div', { className: 'scm-pre' }, modelBox.visible.join(', ') || '（无）'),
             h('div', null, '已停用（' + modelBox.hidden.length + '）'),
             h('div', { className: 'scm-pre' }, modelBox.hidden.join(', ') || '（无）'))) : null,
+        conflictBox ? h(Modal, { open: true, title: '冲突与扫描错误', onClose: function () { setConflictBox(null); },
+          footer: [h(Btn, { key: 'c', onClick: function () { setConflictBox(null); } }, '关闭')] },
+          h('div', null,
+            (conflictBox.conflicts || []).length === 0 ? h('div', null, '没有冲突。') : h('div', { className: 'scm-pre' }, conflictSummary(conflictBox.conflicts).join('\n')),
+            (conflictBox.errors || []).length ? h('div', null, '扫描错误：', h('div', { className: 'scm-pre' }, conflictBox.errors.join('\n'))) : null)) : null,
         h(Modal, { open: !!confirmBox, title: confirmBox ? (confirmBox.action === 'skill-delete' ? ('删除 ' + confirmBox.name) : ('卸载 ' + confirmBox.name)) : '确认', onClose: function () { setConfirmBox(null); },
           footer: [
             h(Btn, { key: 'c', onClick: function () { setConfirmBox(null); } }, '取消'),
@@ -808,7 +828,7 @@ window.__ModuleLoader__.load({
       name: 'pstack-triad-rules',
       inject: ['slots'],
       apply: mountOnto,
-      __test: { App: App, SkillsPane: SkillsPane, McpPane: McpPane, RulesPane: RulesPane, DiscoverPane: DiscoverPane, DetailModal: DetailModal, ItemCard: ItemCard, installedKey: installedKey, mergeSkills: mergeSkills, mergeMcp: mergeMcp, filterItems: filterItems, modelView: modelView },
+      __test: { App: App, SkillsPane: SkillsPane, McpPane: McpPane, RulesPane: RulesPane, DiscoverPane: DiscoverPane, DetailModal: DetailModal, ItemCard: ItemCard, installedKey: installedKey, mergeSkills: mergeSkills, mergeMcp: mergeMcp, filterItems: filterItems, modelView: modelView, conflictSummary: conflictSummary },
     };
   },
 });

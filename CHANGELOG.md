@@ -5,6 +5,31 @@
 
 ---
 
+## v0.10.0 — 2026-12-16（冲突与扫描错误视图）
+
+### Added
+- 头部新增「冲突 N」按钮 → 弹窗列出 `state.conflicts`（跨 profile 同名技能 / 同名 MCP / 重复 loader id）与 `state.errors`（扫描错误）。
+  证据：`plugin/client.js` 的 conflictSummary / openConflicts；`tools/verify-ui.mjs` 新增断言 → pass=31 fail=0。
+  原因：`crossProfileConflicts` 后端自早期就产出 `state.conflicts`，但 UI 从没展示——用户看不到冲突。
+  影响：只读展示，不写任何文件。
+
+### Changed / Fixed / Removed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.10.0）
+- `node --test test/*.test.mjs` → tests 140 / pass 140 / fail 0 / skipped 1
+- `node tools/verify-ui.mjs` → pass=31 fail=0
+
+### 时间线（v0.10.0）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 09:25 | 加 conflictSummary 纯函数 + 冲突按钮 + 弹窗 + verify-ui 断言 | verify-ui 31/31 |
+
+### 回退（v0.10.0）
+- 回退到 v0.9.1：`git checkout v0.9.1`
+
+---
+
 ## v0.9.1 — 2026-12-16（修：buildState 丢 disabled 字段）
 
 ### Fixed
