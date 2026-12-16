@@ -4,7 +4,7 @@
  * 形态：轻量客户端插件（不打包、无构建链）。require('react') + inject ['slots']。
  * 入口：左侧边栏 sidebar.panellist 图标 → main 面板（「技能 MCP 管理」）。会话页签与设置入口已按用户要求移除。
  * 数据只来自宿主同源路由 /pstack-triad/api：/state（技能/MCP/规则/台账）、/market（发现）、/market/plan|do（安装/卸载）。
- * 规则页是只读视图：本页不提供任何写入入口。
+ * 规则页可编辑：rule.add/update/remove/toggle 写入 rules.json 并触发 DSH 重载（真实注入）。
  * 任何一步失败只 console.warn / 页面内提示，绝不阻断宿主 UI。
  */
 window.__ModuleLoader__.load({
@@ -385,20 +385,47 @@ window.__ModuleLoader__.load({
         }));
     }
 
-    /* ------------------------------------------------------------------ 规则页（只读） */
+    /* ------------------------------------------------------------------ 规则页（可编辑：rule.add/update/remove/toggle 真实生效） */
     function RulesPane(p) {
       var data = p.data || {};
       var rules = (data.rules && data.rules.items) || [];
+      var changed = typeof p.onChanged === 'function' ? p.onChanged : function () {};
+      var ed = useState(null); var editBox = ed[0], setEditBox = ed[1];
+      var msg = useState(''); var note = msg[0], setNote = msg[1];
+      function act(op, body) {
+        return postJson('/action', Object.assign({ op: op }, body || {}))
+          .then(function (j) { setNote('已执行 ' + op + '，DSH 规则已重载。'); setEditBox(null); changed(); return j; })
+          .catch(function (e) { setNote('操作失败：' + String((e && e.message) || e)); });
+      }
+      function editRule(r) {
+        setEditBox({ id: r && r.id || '', title: r && r.title || '', text: r && r.text || '', enabled: r ? r.enabled !== false : true, isNew: !r });
+      }
       return h('div', null,
-        h('div', { className: 'scm-banner' }, '规则为只读视图：这里只展示当前规则，不能新增、编辑或删除。当前规则文件：' + ((data.rules && data.rules.file) || '—')),
-        rules.length === 0 ? h(Empty, { title: '还没有规则', hint: '规则文件里没有条目。' }) : rules.map(function (r, i) {
+        h('div', { className: 'scm-banner' }, '规则写入 .pstack-triad/rules.json 并触发 DSH 重载——会被真实注入模型。这里只管理 DSH 加载的规则。'),
+        h('div', { style: { marginBottom: '10px' } },
+          h(Btn, { onClick: function () { editRule(null); } }, '＋ 新增规则')),
+        note ? h('div', { className: 'scm-note', style: { marginBottom: '8px' } }, note) : null,
+        editBox ? h('div', { className: 'scm-card', style: { marginBottom: '12px', padding: '10px' } },
+          h('div', null, h('b', null, editBox.isNew ? '新增规则' : ('编辑 #' + editBox.id))),
+          editBox.isNew ? h('div', null, 'ID：', h('input', { value: editBox.id, onChange: function (e) { setEditBox(Object.assign({}, editBox, { id: e.target.value })); }, placeholder: '留空自动生成' })) : null,
+          h('div', null, '标题：', h('input', { value: editBox.title, onChange: function (e) { setEditBox(Object.assign({}, editBox, { title: e.target.value })); } })),
+          h('textarea', { value: editBox.text, rows: 6, style: { width: '100%', margin: '8px 0' }, onChange: function (e) { setEditBox(Object.assign({}, editBox, { text: e.target.value })); } }),
+          h('div', null,
+            h(Btn, { onClick: function () { act(editBox.isNew ? 'rule.add' : 'rule.update', { id: editBox.id, title: editBox.title, text: editBox.text, enabled: editBox.enabled }); } }, '保存'),
+            h(Btn, { onClick: function () { setEditBox(null); } }, '取消'))) : null,
+        rules.length === 0 && !editBox ? h(Empty, { title: '还没有规则', hint: '点「＋ 新增规则」写第一条——会真实注入 DSH。' }) : null,
+        rules.map(function (r, i) {
           return h('details', { key: (r.id || 'rule') + '-' + i, className: 'scm-rule' },
             h('summary', null,
               h('span', { className: 'scm-rule-title' }, r.title || r.id || '未命名规则'),
               h('span', { className: 'scm-tag' + (r.enabled ? '' : ' off') }, r.enabled ? '启用' : '停用'),
               h('span', { className: 'scm-rule-meta' }, fmtBytes(r.bytes)),
               r.id ? h('span', { className: 'scm-rule-meta' }, '#' + r.id) : null),
-            h('pre', { className: 'scm-rule-text' }, r.text || r.preview || '（无正文）'));
+            h('pre', { className: 'scm-rule-text' }, r.text || r.preview || '（无正文）'),
+            h('div', { style: { marginTop: '8px' } },
+              r.id ? h(Btn, { onClick: function () { act('rule.toggle', { id: r.id, enabled: r.enabled === false }); } }, r.enabled === false ? '启用' : '停用') : null,
+              r.id ? h(Btn, { onClick: function () { editRule(r); } }, '编辑') : null,
+              r.id ? h(Btn, { kind: 'danger', onClick: function () { act('rule.remove', { id: r.id }); } }, '删除') : null));
         }),
         (data.profiles || []).length ? h('section', { className: 'scm-section' },
           h('div', { className: 'scm-section-head' }, h('h3', { className: 'scm-section-title' }, '各 profile 规则计数')),
@@ -793,7 +820,7 @@ window.__ModuleLoader__.load({
       if (!data) body = busy ? h(Empty, { title: '正在扫描…', hint: '读取技能 / MCP / 规则清单' }) : h(Empty, { title: '没有数据', hint: err || '点右上角「刷新」重试' });
       else if (tab === 'skills') body = h(SkillsPane, { data: data, onDetail: openDetail, onUninstall: askUninstall, onToggle: doToggle, onNew: openNewSkill, onModelView: openModelView });
       else if (tab === 'mcp') body = h(McpPane, { data: data, onDetail: openDetail, onUninstall: askUninstall, onToggle: doToggle, onImport: openMcpImport, onTools: openMcpTools, onReconnect: doReconnect, onFilter: openFilter });
-      else if (tab === 'rules') body = h(RulesPane, { data: data });
+      else if (tab === 'rules') body = h(RulesPane, { data: data, onChanged: load });
       else body = h(DiscoverPane, { data: data, onInstalled: load, toast: toast });
 
       return h('div', { className: 'scm-root' },

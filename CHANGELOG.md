@@ -5,6 +5,32 @@
 
 ---
 
+## v0.23.0 — 2026-12-16（规则页从只读改为可编辑）
+
+### Changed（行为反转，按模板标 MAJOR 级变更但版本按 minor 递增）
+- 规则页原为只读（注释明确"本页不提供任何写入入口"），现补全编辑能力：新增 / 编辑 / 删除 / 启停，分别调 rule.add / rule.update / rule.remove / rule.toggle。
+  证据：实测 `runAction('rule.add')` 写入 .pstack-triad/rules.json（233B）+ 触发 reload（stamp 变更），且规则真实出现在模型系统提示的 `<!--pstack-triad:rules:v1-->` 块中——这是 DSH 真实生效的铁证。删除后该块消失（已清理测试规则，rules.json 恢复 rules:[]）。
+  原因：能力审计发现后端 rule 动作完整可用且真实生效，但 UI 只读让用户无法使用——这是"DSH 真实生效但插件缺失"的功能缺口，符合新目标判据。
+  影响：规则编辑会真实改变模型行为（注入系统提示），操作后自动 load 刷新；误写可通过删除回滚。
+
+### Added / Fixed / Removed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.23.0）
+- `node --test test/*.test.mjs` → tests 184 / pass 183 / fail 0 / skipped 1
+- `node tools/verify-ui.mjs` → pass=37 fail=0（新增 4 条：新增/编辑/删除入口 + 真实注入声明）
+
+### 时间线（v0.23.0）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 18:58 | 实测 rule.add 注入系统提示 | 铁证：rules 块出现，删除后消失 |
+| 2026-12-16 19:05 | 规则页改为可编辑 | verify-ui 37/37，全量 183 pass |
+
+### 回退（v0.23.0）
+- 回退到 v0.22.2：`git checkout v0.22.2`
+
+---
+
 ## v0.22.2 — 2026-12-16（上下文成本审计面板）
 
 ### Added

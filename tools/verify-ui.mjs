@@ -117,8 +117,11 @@ if (T.McpPane) {
 if (T.RulesPane) {
   const data = { rules: { file: 'C:/x/rules.json', items: [{ id: 'r1', title: '测试规则', enabled: true, bytes: 10, text: '正文内容' }] }, profiles: [] };
   const t = renderComponent('RulesPane', T.RulesPane, { data: data });
-  check('RulesPane 显示只读提示', t.indexOf('只读') >= 0);
   check('RulesPane 显示规则标题', t.indexOf('测试规则') >= 0);
+  check('RulesPane 有新增规则入口', t.indexOf('新增规则') >= 0);
+  check('RulesPane 有编辑入口', t.indexOf('编辑') >= 0);
+  check('RulesPane 有删除入口', t.indexOf('删除') >= 0);
+  check('RulesPane 声明真实注入', t.indexOf('真实注入') >= 0);
 }
 if (T.App) {
   slots.length = 0; cursor = 0; effects.length = 0;
