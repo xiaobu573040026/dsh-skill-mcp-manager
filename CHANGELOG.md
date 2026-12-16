@@ -5,6 +5,31 @@
 
 ---
 
+## v0.19.0 — 2026-12-16（过滤规则编辑 UI）
+
+### Added
+- MCP 页签新增「工具过滤」按钮 → 弹窗列出每个 MCP 服务器的工具，可切换 off/不过滤、allow/仅允许勾选、deny/屏蔽勾选，勾选具体工具，点「保存」写入 filter.json。
+  证据：`plugin/client.js` 的 openFilter / saveFilter / filterBox 弹窗；全量 `node --test` → tests 176 / pass 176 / fail 0 / skipped 1。
+  原因：v0.18.0 的规则持久化只有 API，没有 UI，用户无法设置。
+  影响：规则本身仍不生效于工具注册表（host shadow 注入未做），但可保存、可经 /mcp/filter/preview 预判效果。
+
+### Changed / Fixed / Removed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.19.0）
+- `node --test test/*.test.mjs` → tests 176 / pass 176 / fail 0 / skipped 1
+- `node tools/verify-ui.mjs` → pass=33 fail=0
+
+### 时间线（v0.19.0）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 13:50 | 加过滤规则编辑弹窗 + 保存 | verify-ui 33/33 |
+
+### 回退（v0.19.0）
+- 回退到 v0.18.0：`git checkout v0.18.0`
+
+---
+
 ## v0.18.0 — 2026-12-16（过滤规则持久化 filter.json）
 
 ### Added
