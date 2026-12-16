@@ -78,6 +78,10 @@ if (T.filterItems) {
   check('filterItems 关键词命中描述', T.filterItems(items, '逆向', 'all', 'all').length === 1);
   check('filterItems category 过滤', T.filterItems(items, '', 'all', '视觉').length === 1);
 }
+if (T.modelView) {
+  const mv = T.modelView([{ name: 'a' }, { name: 'b', disabled: true }, { name: 'c', disabled: false }]);
+  check('modelView 把 disabled 的技能归入 hidden', mv.visible.join(',') === 'a,c' && mv.hidden.join(',') === 'b', JSON.stringify(mv));
+} else check('导出 modelView', false);
 
 /* ---------- 组件渲染（假 react） ---------- */
 function renderComponent(name, fn, props) {

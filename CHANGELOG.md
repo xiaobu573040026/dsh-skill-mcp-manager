@@ -5,6 +5,31 @@
 
 ---
 
+## v0.9.0 — 2026-12-16（模型视角核对：技能可见性）
+
+### Added
+- 技能页新增「模型视角」按钮 → 弹窗按 `disabled` 字段把技能分成「模型可见」与「已停用」两个名单（`modelView` 纯函数）。
+  证据：`plugin/client.js` 的 modelView / openModelView；`tools/verify-ui.mjs` 新增断言 → pass=30 fail=0。
+  原因：竞品 @awoodwhale 有「核对模型视角」；本插件能启停技能却看不到「当前模型能看到哪些技能」。
+  影响：只读展示，不写任何文件；按 frontmatter `disable-model-invocation` 判定。
+
+### Changed / Fixed / Removed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.9.0）
+- `node --test test/*.test.mjs` → tests 138 / pass 138 / fail 0 / skipped 1
+- `node tools/verify-ui.mjs` → pass=30 fail=0（新增 modelView 断言）
+
+### 时间线（v0.9.0）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 09:05 | 加 modelView 纯函数 + 按钮 + 弹窗 + verify-ui 断言 | verify-ui 30/30 |
+
+### 回退（v0.9.0）
+- 回退到 v0.8.0：`git checkout v0.8.0`
+
+---
+
 ## v0.8.0 — 2026-12-16（备份与还原 UI，含技能目录备份）
 
 ### Added

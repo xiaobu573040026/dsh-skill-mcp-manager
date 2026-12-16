@@ -193,6 +193,15 @@ window.__ModuleLoader__.load({
         return hay.indexOf(qq) >= 0;
       });
     }
+    /** 模型视角核对：把技能按 disabled 分成「模型可见」与「已停用」两个名字数组。 */
+    function modelView(skills) {
+      var vis = [], hid = [];
+      (skills || []).forEach(function (s) {
+        if (!s) return;
+        (s.disabled ? hid : vis).push(s.name || '(unnamed)');
+      });
+      return { visible: vis, hidden: hid };
+    }
     function installedKey(st, kind, item) {
       var list = (st && st.installed) || [];
       for (var i = 0; i < list.length; i++) {
@@ -304,7 +313,7 @@ window.__ModuleLoader__.load({
       if (origin !== 'third-party') sections.push({ id: 'builtin', title: '内置技能', note: '随 DSH 宿主或官方插件提供', items: builtin });
       if (origin !== 'builtin') sections.push({ id: 'third-party', title: '第三方技能', note: '由插件或市场安装', items: third });
       return h('div', null,
-        h('div', { style: { padding: '0 24px 6px' } }, h(Btn, { onClick: p.onNew }, '＋ 新建技能')),
+        h('div', { style: { padding: '0 24px 6px' } }, h(Btn, { onClick: p.onNew }, '＋ 新建技能'), ' ', h(Btn, { onClick: p.onModelView }, '模型视角')),
         h(Toolbar, { q: q, onQ: setQ, origin: origin, onOrigin: setOrigin, category: category, onCategory: setCategory, categories: cats, placeholder: '搜索技能名称、描述或来源…' }),
         used(p.data) ? h('div', { className: 'scm-banner' }, '技能来源：宿主内置 + 插件自带 + 用户/项目扫描根；可卸载项来自市场台账。') : null,
         list.length === 0 ? h(Empty, { title: '没有匹配的技能', hint: '换个关键词，或切换来源 / 分类筛选。' }) : sections.map(function (sec) {
@@ -551,6 +560,7 @@ window.__ModuleLoader__.load({
       var sbs = useState(null); var skillBox = sbs[0], setSkillBox = sbs[1];
       var ibs = useState(null); var importBox = ibs[0], setImportBox = ibs[1];
       var bks = useState(null); var backupBox = bks[0], setBackupBox = bks[1];
+      var mvs = useState(null); var modelBox = mvs[0], setModelBox = mvs[1];
 
       function toast(tone, text) {
         var id = String(Date.now()) + '-' + String(Math.random());
@@ -618,6 +628,9 @@ window.__ModuleLoader__.load({
             .catch(function (e) { toast('bad', '失败：' + String((e && e.message) || e)); });
         }
       }
+      function openModelView() {
+        setModelBox(modelView(mergeSkills((data && data.skills) || [])));
+      }
       function openBackups() {
         getJson(PREFIX + '/backups')
           .then(function (j) { setBackupBox(j); })
@@ -675,7 +688,7 @@ window.__ModuleLoader__.load({
       ];
       var body = null;
       if (!data) body = busy ? h(Empty, { title: '正在扫描…', hint: '读取技能 / MCP / 规则清单' }) : h(Empty, { title: '没有数据', hint: err || '点右上角「刷新」重试' });
-      else if (tab === 'skills') body = h(SkillsPane, { data: data, onDetail: openDetail, onUninstall: askUninstall, onToggle: doToggle, onNew: openNewSkill });
+      else if (tab === 'skills') body = h(SkillsPane, { data: data, onDetail: openDetail, onUninstall: askUninstall, onToggle: doToggle, onNew: openNewSkill, onModelView: openModelView });
       else if (tab === 'mcp') body = h(McpPane, { data: data, onDetail: openDetail, onUninstall: askUninstall, onToggle: doToggle, onImport: openMcpImport });
       else if (tab === 'rules') body = h(RulesPane, { data: data });
       else body = h(DiscoverPane, { data: data, onInstalled: load, toast: toast });
@@ -740,6 +753,13 @@ window.__ModuleLoader__.load({
                 h(Btn, { onClick: function () { doRestoreBackup(f); } }, '还原'));
             }))
         ) : null,
+        modelBox ? h(Modal, { open: true, title: '模型视角 · 技能', onClose: function () { setModelBox(null); },
+          footer: [h(Btn, { key: 'c', onClick: function () { setModelBox(null); } }, '关闭')] },
+          h('div', null,
+            h('div', null, '模型可见（' + modelBox.visible.length + '）'),
+            h('div', { className: 'scm-pre' }, modelBox.visible.join(', ') || '（无）'),
+            h('div', null, '已停用（' + modelBox.hidden.length + '）'),
+            h('div', { className: 'scm-pre' }, modelBox.hidden.join(', ') || '（无）'))) : null,
         h(Modal, { open: !!confirmBox, title: confirmBox ? (confirmBox.action === 'skill-delete' ? ('删除 ' + confirmBox.name) : ('卸载 ' + confirmBox.name)) : '确认', onClose: function () { setConfirmBox(null); },
           footer: [
             h(Btn, { key: 'c', onClick: function () { setConfirmBox(null); } }, '取消'),
@@ -788,7 +808,7 @@ window.__ModuleLoader__.load({
       name: 'pstack-triad-rules',
       inject: ['slots'],
       apply: mountOnto,
-      __test: { App: App, SkillsPane: SkillsPane, McpPane: McpPane, RulesPane: RulesPane, DiscoverPane: DiscoverPane, DetailModal: DetailModal, ItemCard: ItemCard, installedKey: installedKey, mergeSkills: mergeSkills, mergeMcp: mergeMcp, filterItems: filterItems },
+      __test: { App: App, SkillsPane: SkillsPane, McpPane: McpPane, RulesPane: RulesPane, DiscoverPane: DiscoverPane, DetailModal: DetailModal, ItemCard: ItemCard, installedKey: installedKey, mergeSkills: mergeSkills, mergeMcp: mergeMcp, filterItems: filterItems, modelView: modelView },
     };
   },
 });
