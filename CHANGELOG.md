@@ -5,6 +5,36 @@
 
 ---
 
+## v0.23.1 — 2026-12-16（修复 MCP 启停是无效开关）
+
+### Fixed
+- `mcp.toggle` 此前把 `disabled: true` 写在 config 内部（command 前，8 空格缩进），但 dsh-mcp-client 的 config schema 没有该字段、无代码读取——等于没关；parsePatch 却读成已禁用，列表显示"停用"但实际仍启用。竞品都有真实 MCP 启停，我们声称有（v0.5.5）却是假的。
+  证据：`lib/actions.mjs` 的 renderMcpBlock/actMcp.toggle 改为把 disabled 写在行级（与 id/name 同级，config 之前）；实测生成的块为 `    - id: ...\n      name: ...\n      disabled: true\n      config:`；parsePatch 回读 disabled=true。依据 work/refs/triad/02_skill_mcp_mechanisms.md §3.7（行级 disabled 才有效、config.disabled 无代码读取）。
+  原因：能力审计对照竞品 + DSH 官方机制文档时发现这个长期潜伏的假功能。
+  影响：MCP 启停现在真实生效（重载后 DSH 跳过该行）；新增回归测试断言 disabled 必须行级。
+
+### Added
+- `test/mcp-toggle.test.mjs` 新增断言：disabled 必须在 id/name 之后、config 之前，且缩进同级——让这类"缩进位置错误"永远可被测试发现。
+
+### Changed / Removed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.23.1）
+- `node --test test/*.test.mjs` → tests 185 / pass 184 / fail 0 / skipped 1
+- `node tools/verify-ui.mjs` → pass=37 fail=0
+- mcp-toggle 专项 4/4
+
+### 时间线（v0.23.1）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 19:00 | 对照 02 文档发现 mcp.toggle 是无效开关 | §3.7 明证 |
+| 2026-12-16 19:08 | 改为行级 disabled + 回归测试 | 实测块结构正确，parsePatch 读回 true |
+
+### 回退（v0.23.1）
+- 回退到 v0.23.0：`git checkout v0.23.0`
+
+---
+
 ## v0.23.0 — 2026-12-16（规则页从只读改为可编辑）
 
 ### Changed（行为反转，按模板标 MAJOR 级变更但版本按 minor 递增）

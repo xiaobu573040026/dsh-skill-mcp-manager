@@ -23,6 +23,19 @@ test('mcp.toggle 停用 -> 写 disabled: true 且回读一致', () => {
   assert.match(fs.readFileSync(patch, 'utf8'), /disabled:\s*true/);
 });
 
+test('mcp.toggle 停用的 disabled 必须是行级（与 id/name 同级），不是 config 内部', () => {
+  runAction('mcp.toggle', { serverName: 'demo', disabled: true }, { profile: 'desktop' });
+  const txt = fs.readFileSync(patch, 'utf8');
+  // 行级：先 id/name（6空格），再 disabled（6空格），再 config（6空格）——disabled 必须在 config 之前
+  const idIdx = txt.indexOf('    - id: pstack-triad-mcp-demo');
+  const disIdx = txt.indexOf('\n      disabled: true');
+  const cfgIdx = txt.indexOf('\n      config:', idIdx);
+  assert.ok(idIdx >= 0, '应有自家 id 行');
+  assert.ok(disIdx > idIdx, 'disabled 应在 id 行之后');
+  assert.ok(cfgIdx > disIdx, 'disabled 必须在 config 之前（行级），不能在 config 内部');
+  assert.match(txt, /    - id: pstack-triad-mcp-demo\n      name: '[^']+'\n      disabled: true\n      config:/, 'disabled 必须与 id/name 同级');
+});
+
 test('mcp.toggle 启用 -> 不再有 disabled: true', () => {
   const r = runAction('mcp.toggle', { serverName: 'demo', disabled: false }, { profile: 'desktop' });
   assert.equal(r.ok, true, r.error);
