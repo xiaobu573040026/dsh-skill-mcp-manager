@@ -21,6 +21,7 @@ import { scanMcpImports } from '../lib/mcp-import.mjs';
 import { groupMcpTools } from '../lib/mcp-tools.mjs';
 import { computeMcpStatus } from '../lib/mcp-status.mjs';
 import { scopeOf, scopeCounts } from '../lib/scope-view.mjs';
+import { judge } from '../lib/mcp-filter.mjs';
 import { auditCost, diffBaseline, writeBaseline, planBackupPrune } from '../lib/audit.mjs';
 
 export const PREFIX = '/pstack-triad/api';
@@ -296,6 +297,27 @@ export function mountApi(webServer, opts) {
       const g = groupMcpTools(r.items || [], buildState(opts).mcp.map((m) => m.serverName).filter(Boolean));
       const st = mcpStatusOf(g.servers);
       sendJson(res, 200, { ok: true, servers: g.servers, status: st, total: g.total });
+    } catch (error) { sendJson(res, 400, { ok: false, error: String((error && error.message) || error) }); }
+  });
+  /* 只读预览：给定每条规则 {server:{mode,tools}}，预判当前工具注册表里每个 mcp__ 工具的放行/拦截。不装 shadow、不改状态。 */
+  mount('/mcp/filter/preview', async (req, res) => {
+    if (String(req.method || '').toUpperCase() !== 'POST') { sendJson(res, 405, { ok: false, error: 'POST only' }); return; }
+    const body = await readBody(req);
+    let rules = {};
+    try { const j = JSON.parse(body || '{}'); rules = (j && j.rules && typeof j.rules === 'object') ? j.rules : {}; }
+    catch (error) { sendJson(res, 400, { ok: false, error: 'bad json' }); return; }
+    try {
+      const r = typeof opts.readTools === 'function' ? opts.readTools() : { ok: false, reason: 'not-wired' };
+      if (!r || r.ok !== true) { sendJson(res, 200, { ok: false, reason: (r && r.reason) || 'unknown' }); return; }
+      const names = buildState(opts).mcp.map((m) => m.serverName).filter(Boolean);
+      const items = r.items || [];
+      const admitted = [], blocked = [];
+      for (const d of items) {
+        const v = judge(d && d.name, rules, names);
+        if (v.admit) admitted.push(d.name);
+        else blocked.push({ name: d.name, serverName: v.serverName, leaf: v.leaf, reason: v.reason });
+      }
+      sendJson(res, 200, { ok: true, admitted: admitted.length, blocked: blocked.length, total: items.length, details: blocked });
     } catch (error) { sendJson(res, 400, { ok: false, error: String((error && error.message) || error) }); }
   });
   mount('/events', async (req, res) => {

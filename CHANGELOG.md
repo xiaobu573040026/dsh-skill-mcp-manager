@@ -5,6 +5,34 @@
 
 ---
 
+## v0.17.0 — 2026-12-16（MCP 工具过滤规则引擎 + 只读预览）
+
+### Added
+- `lib/mcp-filter.mjs` 纯规则引擎：matchServer（最长前缀）、ruleValid（off/缺失/空 allowlist 不过滤）、judge（allow/deny，fail-open）。
+  证据：`test/mcp-filter.test.mjs` 8 pass。
+  原因：竞品有 MCP 工具过滤；本插件此前没有。先把可证伪的规则逻辑做出来，host shadow 注入留作下一步架构改造。
+  影响：纯函数，无副作用。
+- `POST /mcp/filter/preview`：给定 rules 预判当前工具注册表里每个 mcp__ 工具的放行/拦截（只读，不装 shadow、不改状态）。
+  证据：`plugin/api.js`；全量 `node --test` → tests 170 / pass 170 / fail 0 / skipped 1。
+  影响：无。
+
+### Changed / Fixed / Removed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.17.0）
+- `node --test test/*.test.mjs` → tests 170 / pass 170 / fail 0 / skipped 1
+- `node tools/verify-ui.mjs` → pass=33 fail=0
+
+### 时间线（v0.17.0）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 13:30 | 读竞品 filter.js 语义，写规则引擎 + 8 测试 | test/mcp-filter 8 pass |
+
+### 回退（v0.17.0）
+- 回退到 v0.16.0：`git checkout v0.16.0`
+
+---
+
 ## v0.16.0 — 2026-12-16（作用域视图：全局/项目/会话，只读）
 
 ### Added
