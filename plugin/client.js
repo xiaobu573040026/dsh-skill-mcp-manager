@@ -550,6 +550,7 @@ window.__ModuleLoader__.load({
         footer: [
           h(Btn, { key: 'c', onClick: p.onClose }, '关闭'),
           kind === 'skill' && it.source === 'user-dsh' && it.path ? h(Btn, { key: 'e', onClick: function () { p.onClose(); p.onEdit(it); } }, '编辑') : null,
+          kind === 'skill' && it.source === 'user-dsh' && it.path ? h(Btn, { key: 'r', onClick: function () { p.onClose(); p.onRename(it); } }, '重命名') : null,
           kind === 'skill' && it.source === 'user-dsh' && it.path ? h(Btn, { key: 'x', kind: 'danger', onClick: function () { p.onClose(); p.onDelete(it); } }, '删除') : null,
           key ? h(Btn, { key: 'u', kind: 'danger', onClick: function () { p.onClose(); p.onUninstall(kind, it, key); } }, '卸载') : null
         ] },
@@ -672,12 +673,20 @@ window.__ModuleLoader__.load({
           .then(function (j) { setSkillBox({ mode: 'edit', path: it.path, name: it.name, content: j.content || '' }); })
           .catch(function (e) { toast('bad', '读取失败：' + String((e && e.message) || e)); });
       }
+      function openRenameSkill(it) {
+        if (!it || !it.path) return;
+        setSkillBox({ mode: 'rename', path: it.path, name: it.name, newName: it.name });
+      }
       function saveSkillBox() {
         if (!skillBox) return;
         var b = skillBox;
         if (b.mode === 'new') {
           postJson('/action', { op: 'skill.create', name: b.name, description: b.description, body: b.body })
             .then(function () { setSkillBox(null); toast('ok', '已创建 ' + b.name); load(); })
+            .catch(function (e) { toast('bad', '失败：' + String((e && e.message) || e)); });
+        } else if (b.mode === 'rename') {
+          postJson('/action', { op: 'skill.rename', path: b.path, newName: b.newName })
+            .then(function () { setSkillBox(null); toast('ok', '已重命名 ' + b.newName); load(); })
             .catch(function (e) { toast('bad', '失败：' + String((e && e.message) || e)); });
         } else {
           postJson('/action', { op: 'skill.update', path: b.path, content: b.content })
@@ -728,8 +737,8 @@ window.__ModuleLoader__.load({
         h('div', { className: 'scm-main' },
           err ? h('div', { className: 'scm-banner' }, '加载失败：' + err) : null,
           body),
-        detail ? h(DetailModal, { detail: detail, state: data, onClose: function () { setDetail(null); }, onUninstall: askUninstall, onEdit: openEditSkill, onDelete: askDeleteSkill }) : null,
-        skillBox ? h(Modal, { open: true, title: skillBox.mode === 'new' ? '新建技能' : ('编辑 ' + (skillBox.name || '')), onClose: function () { setSkillBox(null); },
+        detail ? h(DetailModal, { detail: detail, state: data, onClose: function () { setDetail(null); }, onUninstall: askUninstall, onEdit: openEditSkill, onDelete: askDeleteSkill, onRename: openRenameSkill }) : null,
+        skillBox ? h(Modal, { open: true, title: skillBox.mode === 'new' ? '新建技能' : (skillBox.mode === 'rename' ? ('重命名 ' + (skillBox.name || '')) : ('编辑 ' + (skillBox.name || ''))), onClose: function () { setSkillBox(null); },
           footer: [
             h(Btn, { key: 'c', onClick: function () { setSkillBox(null); } }, '取消'),
             h(Btn, { key: 's', onClick: saveSkillBox }, '保存')
@@ -739,7 +748,9 @@ window.__ModuleLoader__.load({
                 h('input', { type: 'text', placeholder: '技能名（字母数字 . _ -）', value: skillBox.name, onChange: function (e) { setSkillBox(Object.assign({}, skillBox, { name: e.target.value })); }, style: { width: '100%', marginBottom: '8px' } }),
                 h('input', { type: 'text', placeholder: '描述', value: skillBox.description, onChange: function (e) { setSkillBox(Object.assign({}, skillBox, { description: e.target.value })); }, style: { width: '100%', marginBottom: '8px' } }),
                 h('textarea', { rows: 8, placeholder: '正文（Markdown）', value: skillBox.body, onChange: function (e) { setSkillBox(Object.assign({}, skillBox, { body: e.target.value })); }, style: { width: '100%' } }))
-            : h('textarea', { rows: 18, value: skillBox.content, onChange: function (e) { setSkillBox(Object.assign({}, skillBox, { content: e.target.value })); }, style: { width: '100%' } })
+            : (skillBox.mode === 'rename'
+              ? h('div', null, h('input', { type: 'text', placeholder: '新名字（字母数字 . _ -）', value: skillBox.newName, onChange: function (e) { setSkillBox(Object.assign({}, skillBox, { newName: e.target.value })); }, style: { width: '100%' } }))
+              : h('textarea', { rows: 18, value: skillBox.content, onChange: function (e) { setSkillBox(Object.assign({}, skillBox, { content: e.target.value })); }, style: { width: '100%' } }))
         ) : null,
         importBox ? h(Modal, { open: true, title: '导入其他 Agent 的 MCP', onClose: function () { setImportBox(null); },
           footer: [h(Btn, { key: 'c', onClick: function () { setImportBox(null); } }, '关闭')] },

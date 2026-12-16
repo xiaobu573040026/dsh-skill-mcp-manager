@@ -5,6 +5,36 @@
 
 ---
 
+## v0.11.0 — 2026-12-16（技能重命名）
+
+### Added
+- `skill.rename`：重命名用户级技能——改目录名 + 更新 SKILL.md frontmatter 的 name；写前 snapshot、非法/重名拒绝、缺 frontmatter 或写失败自动回滚目录。
+  证据：`lib/actions.mjs` 的 actSkillFile('rename')；`test/skill-rename.test.mjs` 4 pass。
+  原因：竞品（j62268781-alt 等）有新建/重命名/删除；本插件此前只有新建/编辑/删除。
+  影响：只对 ~/.dsh/skills 内的技能；其它来源不动。
+
+- 详情弹窗（user-dsh 技能）新增「重命名」按钮 → 弹窗输入新名字 → 调 `skill.rename`。
+  证据：`plugin/client.js` 的 openRenameSkill / saveSkillBox rename 分支。
+  原因：同缺口。
+  影响：无。
+
+### Changed / Fixed / Removed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.11.0）
+- `node --test test/*.test.mjs` → tests 144 / pass 144 / fail 0 / skipped 1
+- `node tools/verify-ui.mjs` → pass=31 fail=0
+
+### 时间线（v0.11.0）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 09:20 | 加 skill.rename 后端 + 前端 + 4 条测试 | test/skill-rename 4 pass |
+
+### 回退（v0.11.0）
+- 回退到 v0.10.0：`git checkout v0.10.0`
+
+---
+
 ## v0.10.0 — 2026-12-16（冲突与扫描错误视图）
 
 ### Added
