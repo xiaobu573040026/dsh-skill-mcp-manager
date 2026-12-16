@@ -5,6 +5,36 @@
 
 ---
 
+## v0.13.0 — 2026-12-16（MCP 连接状态推断）
+
+### Added
+- `computeMcpStatus(servers, toolServers)` 纯函数：disabled -> disabled；有工具 -> ready；无工具 -> unmounted。
+  证据：`lib/mcp-status.mjs`；`test/mcp-status.test.mjs` 4 pass。
+  原因：竞品有连接状态圆点；本插件此前只有停用标签。
+  影响：只读推断，不建真实连接。
+
+- `buildState` 给每个 MCP 条目附 `status`（来自工具注册表）；`GET /mcp/tools` 也返回 status 映射；MCP 卡片显示「● 可用 / ○ 未挂载 / ⛔ 停用」标签。
+  证据：`plugin/api.js` 的 mcpStatusOf / buildState；`plugin/client.js` 的 ItemCard；全量 `node --test` → tests 152 / pass 152 / fail 0 / skipped 1。
+  原因：同缺口。
+  影响：读不到注册表时全部 unmounted，不抛错、不影响主流程。
+
+### Changed / Fixed / Removed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.13.0）
+- `node --test test/*.test.mjs` → tests 152 / pass 152 / fail 0 / skipped 1
+- `node tools/verify-ui.mjs` → pass=31 fail=0
+
+### 时间线（v0.13.0）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 12:50 | 加 computeMcpStatus + buildState 接入 + 卡片标签 | test/mcp-status 4 pass |
+
+### 回退（v0.13.0）
+- 回退到 v0.12.0：`git checkout v0.12.0`
+
+---
+
 ## v0.12.0 — 2026-12-16（MCP 工具清单：读宿主工具注册表）
 
 ### Added

@@ -19,6 +19,7 @@ import { loadRules, renderRules } from './index.js';
 import { runAction, listBackups } from '../lib/actions.mjs';
 import { scanMcpImports } from '../lib/mcp-import.mjs';
 import { groupMcpTools } from '../lib/mcp-tools.mjs';
+import { computeMcpStatus } from '../lib/mcp-status.mjs';
 import { auditCost, diffBaseline, writeBaseline, planBackupPrune } from '../lib/audit.mjs';
 
 export const PREFIX = '/pstack-triad/api';
@@ -208,6 +209,16 @@ export function buildState(opts) {
     out.errors.push('conflicts: ' + String((error && error.message) || error));
   }
   const skillNames = new Set(out.skills.map((s) => s.name));
+  /* MCP 连接状态（推断）：从工具注册表读 mcp__* 工具，给每个 MCP 附 status。读不到时全为 unmounted，不影响主流程。 */
+  try {
+    const tr = typeof opts.readTools === 'function' ? opts.readTools() : { ok: false };
+    const toolServers = tr && tr.ok ? groupMcpTools(tr.items || []).servers : null;
+    const arr = Object.keys(toolServers || {}).map((k) => ({ serverName: k, tools: toolServers[k] }));
+    const status = computeMcpStatus(out.mcp, arr);
+    for (const m of out.mcp) m.status = status[m.serverName || m.id] || 'unmounted';
+  } catch (error) {
+    for (const m of out.mcp) m.status = 'unmounted';
+  }
   out.stats = {
     profiles: out.profiles.length,
     entries: out.profiles.reduce((n, p) => n + p.counts.entries, 0),
@@ -219,6 +230,12 @@ export function buildState(opts) {
     rules: out.rules ? out.rules.items.length : 0,
     rulesEnabled: out.rules ? out.rules.items.filter((r) => r.enabled).length : 0,
   };
+  return out;
+}
+
+function mcpStatusOf(servers) {
+  const out = {};
+  for (const [name, list] of Object.entries(servers || {})) out[name] = list.length ? 'ready' : 'unmounted';
   return out;
 }
 
@@ -273,7 +290,8 @@ export function mountApi(webServer, opts) {
       const r = typeof opts.readTools === 'function' ? opts.readTools() : { ok: false, reason: 'not-wired' };
       if (!r || r.ok !== true) { sendJson(res, 200, { ok: false, reason: (r && r.reason) || 'unknown', detail: (r && r.detail) || '' }); return; }
       const g = groupMcpTools(r.items || []);
-      sendJson(res, 200, { ok: true, servers: g.servers, total: g.total });
+      const st = mcpStatusOf(g.servers);
+      sendJson(res, 200, { ok: true, servers: g.servers, status: st, total: g.total });
     } catch (error) { sendJson(res, 400, { ok: false, error: String((error && error.message) || error) }); }
   });
   mount('/events', async (req, res) => {
