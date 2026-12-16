@@ -162,6 +162,19 @@ export function apply(ctx, rawConfig = {}) {
               return { ok: false, reason: 'read-failed', detail: String((e && e.message) || e) };
             }
           },
+          readMcpManager: () => {
+            try {
+              const mm = ctx.get('mcpManager');
+              if (!mm || typeof mm.list !== 'function') return { ok: false, reason: 'mcpManager unavailable' };
+              const list = mm.list();
+              if (!Array.isArray(list)) return { ok: false, reason: 'bad-shape' };
+              // 只透传 DSH 自己报告的字段，不解读枚举：name/configured/status/attempt/closeConfirmed
+              return { ok: true, rows: list.map((r) => ({
+                name: r && r.name, configured: r && r.configured, status: r && r.status,
+                attempt: r && r.attempt, closeConfirmed: r && r.closeConfirmed,
+              })) };
+            } catch (e) { return { ok: false, reason: 'read-failed', detail: String((e && e.message) || e) }; }
+          },
         });
         ctx.effect(() => handle.dispose, "pstack-triad: /pstack-triad/api");
         sink({ kind: "api", prefix: handle.prefix });

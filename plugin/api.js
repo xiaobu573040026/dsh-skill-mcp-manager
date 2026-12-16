@@ -199,16 +199,40 @@ export function buildState(opts) {
     out.errors.push('conflicts: ' + String((error && error.message) || error));
   }
   const skillNames = new Set(out.skills.map((s) => s.name));
-  /* MCP 连接状态（推断）：从工具注册表读 mcp__* 工具，给每个 MCP 附 status。读不到时全为 unmounted，不影响主流程。 */
+  /* MCP 连接状态：优先用 DSH 官方 ctx.mcpManager.list() 的真实状态；读不到才回退到工具名前缀推断（并标明来源）。 */
+  let statusSource = 'inferred';
   try {
-    const tr = typeof opts.readTools === 'function' ? opts.readTools() : { ok: false };
-    const toolServers = tr && tr.ok ? groupMcpTools(tr.items || [], out.mcp.map((m) => m.serverName).filter(Boolean)).servers : null;
-    const arr = Object.keys(toolServers || {}).map((k) => ({ serverName: k, tools: toolServers[k] }));
-    const status = computeMcpStatus(out.mcp, arr);
-    for (const m of out.mcp) m.status = status[m.serverName || m.id] || 'unmounted';
-  } catch (error) {
-    for (const m of out.mcp) m.status = 'unmounted';
+    const mm = typeof opts.readMcpManager === 'function' ? opts.readMcpManager() : { ok: false };
+    if (mm && mm.ok && Array.isArray(mm.rows)) {
+      const byName = new Map(mm.rows.filter((r) => r && r.name).map((r) => [r.name, r]));
+      for (const m of out.mcp) {
+        const real = byName.get(m.serverName);
+        if (real) {
+          m.status = typeof real.status === 'string' ? real.status : (real.configured ? 'configured' : 'unknown');
+          m.statusReal = true;
+          if (typeof real.attempt === 'number') m.attempt = real.attempt;
+          if (typeof real.closeConfirmed === 'boolean') m.closeConfirmed = real.closeConfirmed;
+        } else {
+          m.status = 'not-listed'; m.statusReal = true; // DSH 管理器里没有它（可能行级 disabled 未加载）
+        }
+      }
+      statusSource = 'mcpManager';
+    } else {
+      throw new Error((mm && mm.reason) || 'mcpManager-unavailable');
+    }
+  } catch {
+    statusSource = 'inferred';
+    try {
+      const tr = typeof opts.readTools === 'function' ? opts.readTools() : { ok: false };
+      const toolServers = tr && tr.ok ? groupMcpTools(tr.items || [], out.mcp.map((m) => m.serverName).filter(Boolean)).servers : null;
+      const arr = Object.keys(toolServers || {}).map((k) => ({ serverName: k, tools: toolServers[k] }));
+      const status = computeMcpStatus(out.mcp, arr);
+      for (const m of out.mcp) { m.status = status[m.serverName || m.id] || 'unmounted'; m.statusReal = false; }
+    } catch (error) {
+      for (const m of out.mcp) { m.status = 'unmounted'; m.statusReal = false; }
+    }
   }
+  out.statusSource = statusSource;
   for (const s of out.skills) s.scope = scopeOf(s);
   for (const m of out.mcp) m.scope = scopeOf(m);
   out.scopes = { skills: scopeCounts(out.skills), mcp: scopeCounts(out.mcp) };

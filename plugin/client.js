@@ -297,7 +297,7 @@ window.__ModuleLoader__.load({
           h(Tag, { tone: builtin ? 'builtin' : 'third' }, builtin ? '内置' : '第三方'),
           it.category ? h(Tag, null, it.category) : null,
           (kind === 'mcp' || kind === 'skill') && it.disabled ? h(Tag, { tone: 'off' }, '已停用') : null,
-          kind === 'mcp' && it.status ? h(Tag, { tone: it.status === 'ready' ? 'ok' : 'off' }, it.status === 'ready' ? '● 可用' : (it.status === 'disabled' ? '⛔ 停用' : '○ 未挂载')) : null),
+          kind === 'mcp' && it.status ? h(Tag, { tone: it.statusReal ? (it.status === 'ready' ? 'ok' : 'off') : 'off' }, (it.statusReal ? '● ' : '◇ ') + String(it.status) + (it.statusReal ? '' : '（推断）')) : null),
         h('div', { className: 'scm-card-foot' },
           h(Btn, { onClick: function () { p.onDetail(kind, it); } }, '详情'),
           key ? h(Btn, { kind: 'danger', onClick: function () { p.onUninstall(kind, it, key); } }, '卸载') : h('span', { className: 'scm-note' }, builtin ? '随宿主提供' : '随插件提供'),

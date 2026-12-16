@@ -5,6 +5,35 @@
 
 ---
 
+## v0.26.0 — 2026-12-16（MCP 连接状态从推断升级为 DSH 真实值）
+
+### Changed
+- MCP 连接状态此前按工具名前缀推断（🟡），现优先读 DSH 官方 `ctx.mcpManager.list()` 的真实状态（name/configured/status/attempt/closeConfirmed），原样透传、不解读枚举。
+  证据：`plugin/index.js` 加 readMcpManager 回调；`plugin/api.js` buildState 真实优先 + statusReal 标记 + statusSource；`plugin/client.js` 显示原始状态值 + 来源徽标（● 真实 / ◇ 推断）。依据 dsh-mcp-manager README.zh.md:150「list() 返回各服务器 name/configured/实时 status」。
+  原因：能力审计里 MCP 状态一直是唯一 🟡推断项；官方文档证实有真实 API。也顺带验证 v0.23.1 修复——README:240 明言行级 disabled:true 的服务器不被列出，与我们的修复一致。
+  影响：真实状态可读时显示 DSH 原值（含 connecting/attempt 等细节）；读不到时 fail-open 回退推断并明确标"（推断）"；管理器里没有的服务器标 not-listed（可能是行级 disabled 未加载）。
+
+### Added
+- `test/mcp-real-status.test.mjs`：3 条（真实优先 / not-listed / 推断 fallback）。
+
+### Changed / Removed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.26.0）
+- `node --test test/*.test.mjs` → tests 205 / pass 204 / fail 0 / skipped 1
+- `node tools/verify-ui.mjs` → pass=38 fail=0
+
+### 时间线（v0.26.0）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 19:58 | 从官方 README 找到 mcpManager.list 真实状态 | README.zh.md:150 |
+| 2026-12-16 20:05 | 真实状态优先 + 3 条测试 | 全量 204 pass |
+
+### 回退（v0.26.0）
+- 回退到 v0.25.1：`git checkout v0.25.1`
+
+---
+
 ## v0.25.1 — 2026-12-16（修复过滤钩子被"无系统规则"跳过）
 
 ### Fixed
