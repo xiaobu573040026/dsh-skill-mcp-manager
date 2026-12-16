@@ -591,6 +591,7 @@ window.__ModuleLoader__.load({
       var mvs = useState(null); var modelBox = mvs[0], setModelBox = mvs[1];
       var cbs = useState(null); var conflictBox = cbs[0], setConflictBox = cbs[1];
       var dfs = useState(null); var driftBox = dfs[0], setDriftBox = dfs[1];
+      var evs = useState(null); var eventsBox = evs[0], setEventsBox = evs[1];
       var tls = useState(null); var toolsBox = tls[0], setToolsBox = tls[1];
       var fls = useState(null); var filterBox = fls[0], setFilterBox = fls[1];
 
@@ -665,6 +666,11 @@ window.__ModuleLoader__.load({
         postJson('/action', { op: 'mcp.reconnect', serverName: it.serverName })
           .then(function () { toast('ok', '已重连 ' + it.serverName); load(); })
           .catch(function (e) { toast('bad', '重连失败：' + String((e && e.message) || e)); });
+      }
+      function openEvents() {
+        getJson(PREFIX + '/events?limit=30')
+          .then(function (j) { setEventsBox(j.events || []); })
+          .catch(function (e) { toast('bad', '读取事件失败：' + String((e && e.message) || e)); });
       }
       function openDrift(snapshot) {
         getJson(PREFIX + '/drift' + (snapshot ? '?snapshot=1' : ''))
@@ -797,6 +803,7 @@ window.__ModuleLoader__.load({
             data && data.version ? h('span', { className: 'scm-stat' }, 'v' + data.version) : null,
             data ? h(Btn, { onClick: openConflicts }, '冲突 ' + ((data.conflicts || []).length)) : null,
             h(Btn, { onClick: function () { openDrift(false); } }, '漂移'),
+            h(Btn, { onClick: openEvents }, '注入证据'),
             h(Btn, { onClick: openBackups }, '备份'),
             h(Btn, { onClick: load, disabled: busy }, busy ? '扫描中…' : '刷新'))),
         h('div', { className: 'scm-tabs', role: 'tablist' }, tabs.map(function (t) {
@@ -856,6 +863,17 @@ window.__ModuleLoader__.load({
             h('div', { className: 'scm-pre' }, modelBox.visible.join(', ') || '（无）'),
             h('div', null, '已停用（' + modelBox.hidden.length + '）'),
             h('div', { className: 'scm-pre' }, modelBox.hidden.join(', ') || '（无）'))) : null,
+        eventsBox !== null ? h(Modal, { open: true, title: '注入证据（插件实际执行记录）', onClose: function () { setEventsBox(null); },
+          footer: [h(Btn, { key: 'c', onClick: function () { setEventsBox(null); } }, '关闭')] },
+          h('div', null,
+            eventsBox.length === 0 ? h('div', null, '暂无事件记录（events.jsonl 为空或插件尚未执行 apply）。') : null,
+            eventsBox.map(function (e, i) {
+              var label = e.kind === 'section' ? '✅ 已注入规则（order ' + e.order + ', ' + e.bytes + 'B, ' + e.rules + ' 条）'
+                : (e.kind === 'idle' ? '⚪ 未注入：' + (e.reason || '无启用规则')
+                : (e.kind === 'api-error' || e.kind === 'inject-error' || e.kind === 'section-error' ? '❌ ' + e.kind + '：' + (e.error || '') 
+                : (e.kind || 'event')));
+              return h('div', { key: i, style: { padding: '4px 0', borderBottom: '1px solid rgba(128,128,128,.15)' } }, label, h('div', { className: 'scm-note' }, e.at || ''));
+            }))) : null,
         driftBox ? h(Modal, { open: true, title: '配置漂移（基线 vs 当前）', onClose: function () { setDriftBox(null); },
           footer: [
             h(Btn, { key: 's', onClick: function () { openDrift(true); } }, '重建基线'),

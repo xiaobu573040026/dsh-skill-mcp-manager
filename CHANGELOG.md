@@ -5,6 +5,31 @@
 
 ---
 
+## v0.22.1 — 2026-12-16（注入证据面板）
+
+### Added
+- 头部新增「注入证据」按钮 → 弹窗显示插件 apply() 的真实执行记录（/events?limit=30）：✅ section 已注入规则（order/bytes/条数）、⚪ idle 未注入原因、❌ api/inject/section 错误。每条带时间戳。
+  证据：`plugin/client.js` 的 openEvents / eventsBox；已有 `plugin/api.js` /events 端点与 `tailEvents()`；全量 `node --test` → tests 184 / pass 183 / fail 0。
+  原因：能力审计发现 /events 已实现但 UI 未调用。它记录 systemPrompt.section() 的真实注入结果——正是用户反复关心的"规则到底有没有被 DSH 加载"的直接证据。实测本机 events.jsonl 显示 idle:no enabled rules，state.section 为 null，rules.json 不存在——即 DSH 当前确实没有加载任何自定义规则。
+  影响：只读展示，不改配置。
+
+### Changed / Fixed / Removed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.22.1）
+- `node --test test/*.test.mjs` → tests 184 / pass 183 / fail 0 / skipped 1
+- `node tools/verify-ui.mjs` → pass=34 fail=0
+
+### 时间线（v0.22.1）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 15:20 | 接 /events 为注入证据面板 | verify-ui 34/34 |
+
+### 回退（v0.22.1）
+- 回退到 v0.22.0：`git checkout v0.22.0`
+
+---
+
 ## v0.22.0 — 2026-12-16（配置漂移面板）
 
 ### Added
