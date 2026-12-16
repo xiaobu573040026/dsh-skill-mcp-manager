@@ -1,6 +1,6 @@
 {
   "name": "pstack-triad-rules",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "description": "pstack-triad host half：注入用户规则 + /pstack-triad/api 控制台路由；浏览器 half 是「技能 MCP 管理」UI（技能 / MCP / 规则只读）。",
   "type": "module",
   "main": "index.js",

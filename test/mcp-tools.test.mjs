@@ -30,3 +30,12 @@ test('畸形名字（缺第二个分隔符）被忽略', () => {
   const g = groupMcpTools([{ name: 'mcp__onlyserver' }]);
   assert.equal(g.total, 0);
 });
+
+test('最长前缀匹配：github__enterprise 工具不误归 github', () => {
+  const g = groupMcpTools(
+    [{ name: 'mcp__github__enterprise__status' }, { name: 'mcp__github__list' }],
+    ['github', 'github__enterprise']);
+  assert.equal(g.servers['github__enterprise'].length, 1);
+  assert.equal(g.servers['github'].length, 1);
+  assert.equal(g.servers['github__enterprise'][0].name, 'mcp__github__enterprise__status');
+});

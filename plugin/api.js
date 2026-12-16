@@ -212,7 +212,7 @@ export function buildState(opts) {
   /* MCP 连接状态（推断）：从工具注册表读 mcp__* 工具，给每个 MCP 附 status。读不到时全为 unmounted，不影响主流程。 */
   try {
     const tr = typeof opts.readTools === 'function' ? opts.readTools() : { ok: false };
-    const toolServers = tr && tr.ok ? groupMcpTools(tr.items || []).servers : null;
+    const toolServers = tr && tr.ok ? groupMcpTools(tr.items || [], out.mcp.map((m) => m.serverName).filter(Boolean)).servers : null;
     const arr = Object.keys(toolServers || {}).map((k) => ({ serverName: k, tools: toolServers[k] }));
     const status = computeMcpStatus(out.mcp, arr);
     for (const m of out.mcp) m.status = status[m.serverName || m.id] || 'unmounted';
@@ -289,7 +289,7 @@ export function mountApi(webServer, opts) {
     try {
       const r = typeof opts.readTools === 'function' ? opts.readTools() : { ok: false, reason: 'not-wired' };
       if (!r || r.ok !== true) { sendJson(res, 200, { ok: false, reason: (r && r.reason) || 'unknown', detail: (r && r.detail) || '' }); return; }
-      const g = groupMcpTools(r.items || []);
+      const g = groupMcpTools(r.items || [], buildState(opts).mcp.map((m) => m.serverName).filter(Boolean));
       const st = mcpStatusOf(g.servers);
       sendJson(res, 200, { ok: true, servers: g.servers, status: st, total: g.total });
     } catch (error) { sendJson(res, 400, { ok: false, error: String((error && error.message) || error) }); }

@@ -5,6 +5,31 @@
 
 ---
 
+## v0.15.0 — 2026-12-16（修：MCP 工具归属 longest-prefix）
+
+### Fixed
+- `groupMcpTools` 原按第一个 `__` 分割归属，两名服务器 `github` 与 `github__enterprise` 共存时工具 `mcp__github__enterprise__status` 会误归 `github`。改为传入 serverNames 时用最长前缀匹配（竞品 filter.js 的真实教训）。
+  证据：`lib/mcp-tools.mjs` 的 ownerOf；`test/mcp-tools.test.mjs` 新增回归 pass；全量 `node --test` → tests 156 / pass 156 / fail 0 / skipped 1。
+  原因：代码审查竞品 filter.js 发现；工具清单与状态此前会错误归属。
+  影响：`/mcp/tools` 与 buildState 均传 serverNames；无 serverNames 时退回旧分割逻辑，不破坏既有调用。
+
+### Added / Changed / Removed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.15.0）
+- `node --test test/*.test.mjs` → tests 156 / pass 156 / fail 0 / skipped 1
+- `node tools/verify-ui.mjs` → pass=31 fail=0
+
+### 时间线（v0.15.0）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 13:10 | 审查竞品 filter.js 发现最长前缀归属问题 | test/mcp-tools 5 pass |
+
+### 回退（v0.15.0）
+- 回退到 v0.14.0：`git checkout v0.14.0`
+
+---
+
 ## v0.14.0 — 2026-12-16（MCP 重连：disable→enable）
 
 ### Added
