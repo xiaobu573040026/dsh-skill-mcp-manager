@@ -5,6 +5,35 @@
 
 ---
 
+## v0.25.1 — 2026-12-16（修复过滤钩子被"无系统规则"跳过）
+
+### Fixed
+- v0.25.0 的 tools/pre-execute 钩子注册被放在 apply() 的"无启用系统规则就 return"之后，导致**只配 MCP 过滤规则、没配系统规则时钩子根本没注册**——过滤完全不生效。
+  证据：集成测试 `test/filter-hook-integration.test.mjs` 用模拟 ctx 走完整 apply()，断言无系统规则时钩子仍注册 + 能按 filter.json 拦截；修复前 pass=0/fail=2，修复后 2/2。
+  原因：战略复检发现连发 9 轮全是单元级测试，端到端接线从未验证；补集成测试立刻抓到这个真 bug。
+  影响：filter inject 移到与 webServer API 同级（规则 return 之前），与系统规则彻底解耦。
+
+### Added
+- `test/filter-hook-integration.test.mjs`：2 条集成测试（钩子注册与拦截链路）。
+
+### Changed / Removed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.25.1）
+- `node --test test/*.test.mjs` → tests 202 / pass 201 / fail 0 / skipped 1
+- `node tools/verify-ui.mjs` → pass=38 fail=0
+
+### 时间线（v0.25.1）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 19:45 | 战略复检：发现端到端接线未验证 | 补集成测试 |
+| 2026-12-16 19:48 | 集成测试抓到钩子被 return 跳过 | 修复，2/2 pass |
+
+### 回退（v0.25.1）
+- 回退到 v0.25.0：`git checkout v0.25.0`
+
+---
+
 ## v0.25.0 — 2026-12-16（MCP 工具过滤用官方机制真实生效）
 
 ### Changed（从"不生效的展示"升级为真实拦截）

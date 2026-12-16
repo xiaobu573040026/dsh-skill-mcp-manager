@@ -173,19 +173,6 @@ export function apply(ctx, rawConfig = {}) {
     sink({ kind: "api-inject-error", error: String((error && error.message) || error) });
   }
 
-  let text = "";
-  try {
-    text = renderRules(loaded.items, loaded.maxChars);
-  } catch (error) {
-    sink({ kind: "render-error", error: String((error && error.message) || error) });
-    return;
-  }
-  if (!text) {
-    sink({ kind: "idle", reason: "no enabled rules", file: loaded.file });
-    return;
-  }
-  const bytes = Buffer.byteLength(text, "utf8");
-  try {
     // ---------- MCP 工具过滤（官方 tools/pre-execute，fail-open；无规则时完全无感） ----------
     // 用宿主官方 waterfall 而非 shadow monkeypatch：cancel 只影响当前调用，不碰全局注册。
     try {
@@ -200,6 +187,19 @@ export function apply(ctx, rawConfig = {}) {
       });
     } catch (error) { sink({ kind: 'filter-hook-inject-error', error: String((error && error.message) || error) }); }
 
+  let text = "";
+  try {
+    text = renderRules(loaded.items, loaded.maxChars);
+  } catch (error) {
+    sink({ kind: "render-error", error: String((error && error.message) || error) });
+    return;
+  }
+  if (!text) {
+    sink({ kind: "idle", reason: "no enabled rules", file: loaded.file });
+    return;
+  }
+  const bytes = Buffer.byteLength(text, "utf8");
+  try {
     ctx.inject(["systemPrompt"], (sctx) => {
       const candidates = loaded.order ? [loaded.order] : ORDER_CANDIDATES;
       for (const order of candidates) {
