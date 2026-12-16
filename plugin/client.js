@@ -620,6 +620,7 @@ window.__ModuleLoader__.load({
       var dfs = useState(null); var driftBox = dfs[0], setDriftBox = dfs[1];
       var evs = useState(null); var eventsBox = evs[0], setEventsBox = evs[1];
       var cst = useState(null); var costBox = cst[0], setCostBox = cst[1];
+      var prb = useState(null); var pruneBox = prb[0], setPruneBox = prb[1];
       var tls = useState(null); var toolsBox = tls[0], setToolsBox = tls[1];
       var fls = useState(null); var filterBox = fls[0], setFilterBox = fls[1];
 
@@ -720,6 +721,17 @@ window.__ModuleLoader__.load({
         getJson(PREFIX + '/backups')
           .then(function (j) { setBackupBox(j); })
           .catch(function (e) { toast('bad', '读取备份失败：' + String((e && e.message) || e)); });
+      }
+      function openPrune() {
+        getJson(PREFIX + '/prune?keep=10')
+          .then(function (j) { setPruneBox(j); })
+          .catch(function (e) { toast('bad', '读取清理规划失败：' + String((e && e.message) || e)); });
+      }
+      function doPrune() {
+        var keep = pruneBox && pruneBox.keep || 10;
+        postJson('/action', { op: 'backup.prune', keep: keep, confirm: true })
+          .then(function (j) { toast('ok', '已清理 ' + ((j && j.deleted || []).length) + ' 个旧备份，释放 ' + fmtBytes((j && j.bytesFreed) || 0)); setPruneBox(null); setBackupBox(null); })
+          .catch(function (e) { toast('bad', '清理失败：' + String((e && e.message) || e)); });
       }
       function doRestoreBackup(f) {
         postJson('/action', { op: 'backup.restore', file: f.name, confirm: true })
@@ -881,8 +893,17 @@ window.__ModuleLoader__.load({
                   return h('div', { key: 'sk' + j, className: 'scm-note' }, '跳过：' + sk.name + '（' + sk.reason + '）');
                 }));
             }))) : null,
+        pruneBox ? h(Modal, { open: true, title: '清理旧备份（只删自家 .bak-pstack-triad*）', onClose: function () { setPruneBox(null); },
+          footer: [
+            h(Btn, { key: 'p', kind: 'danger', onClick: doPrune }, '确认删除 ' + ((pruneBox.totalDrop || 0)) + ' 个'),
+            h(Btn, { key: 'c', onClick: function () { setPruneBox(null); } }, '取消')
+          ] },
+          h('div', null,
+            h('div', null, '备份总数：' + (pruneBox.total || 0) + ' · 保留最近 ' + (pruneBox.keep || 10) + ' 个 · 可删 ' + (pruneBox.totalDrop || 0) + ' 个 · 预计释放 ' + fmtBytes(pruneBox.totalBytesFreed || 0)),
+            (pruneBox.plan || []).length ? h('div', { className: 'scm-pre' }, (pruneBox.plan || []).map(function (p) { return p.profile + '：保留 ' + p.keep.length + ' / 删 ' + p.drop.length; }).join('\n')) : null,
+            h('div', { className: 'scm-note', style: { marginTop: '8px' } }, '只清理本插件生成的备份，别人的 .bak 一律不碰；删前请确认不再需要回滚到旧版本。'))) : null,
         backupBox ? h(Modal, { open: true, title: '备份（可还原）', onClose: function () { setBackupBox(null); },
-          footer: [h(Btn, { key: 'c', onClick: function () { setBackupBox(null); } }, '关闭')] },
+          footer: [h(Btn, { key: 'p', onClick: openPrune }, '清理旧备份'), h(Btn, { key: 'c', onClick: function () { setBackupBox(null); } }, '关闭')] },
           h('div', null,
             (backupBox.files || []).length === 0 ? h('div', null, '没有可还原的备份。') : (backupBox.files || []).map(function (f, i) {
               return h('div', { key: f.name + i, style: { display: 'flex', gap: '8px', alignItems: 'center', padding: '4px 0' } },

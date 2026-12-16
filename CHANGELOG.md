@@ -5,6 +5,31 @@
 
 ---
 
+## v0.24.0 — 2026-12-16（备份清理 UI，最后一个内部端点接UI）
+
+### Added
+- 备份弹窗新增「清理旧备份」两步确认：先调 /prune?keep=10 展示规划（各 profile 保留/可删数、预计释放字节），用户点「确认删除 N 个」后才调 backup.prune (confirm:true)。
+  证据：`plugin/client.js` 的 openPrune/doPrune/pruneBox；字段与 `lib/audit.mjs` planBackupPrune 的 totalDrop/totalBytesFreed/plan 对齐；verify-ui 38/38（新增清理入口断言）。
+  原因：能力审计里最后一个"已实现但 UI 未调用"端点；pruneBackups 有完整安全设计（只删自家 .bak-pstack-triad* 白名单、保留最近 k 个、confirm 才真删）。
+  影响：真正删除旧备份文件（不可逆），但需用户显式确认；别人的 .bak 一律不碰。
+
+### Changed / Fixed / Removed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.24.0）
+- `node --test test/*.test.mjs` → tests 193 / pass 192 / fail 0 / skipped 1
+- `node tools/verify-ui.mjs` → pass=38 fail=0
+
+### 时间线（v0.24.0）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 19:32 | 核实 backup.prune 安全设计后接 UI | 两步确认，verify-ui 38/38 |
+
+### 回退（v0.24.0）
+- 回退到 v0.23.4：`git checkout v0.23.4`
+
+---
+
 ## v0.23.4 — 2026-12-16（patch 写入加读-写一致性校验）
 
 ### Fixed

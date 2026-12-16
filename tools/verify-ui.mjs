@@ -128,6 +128,7 @@ if (T.App) {
   let tree = null, err = null;
   try { tree = T.App(); } catch (e) { err = String((e && e.stack) || e); }
   check('App 渲染不抛错', !err, err ? err.split('\n').slice(0, 3).join(' | ') : '');
+  check('备份弹窗含清理旧备份入口', fs.readFileSync(CLIENT, 'utf8').includes('清理旧备份'));
   const t = tree ? txt(tree) : '';
   check('App 标题为「技能 MCP 管理」', t.indexOf('技能 MCP 管理') >= 0);
   check('App 提供 4 个页签', ['技能', 'MCP', '规则', '发现'].every(function (s) { return t.indexOf(s) >= 0; }));
