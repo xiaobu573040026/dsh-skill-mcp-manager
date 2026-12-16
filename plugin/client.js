@@ -754,8 +754,8 @@ window.__ModuleLoader__.load({
       function openFilterDiagnose() {
         getJson(PREFIX + '/mcp/filter/diagnose')
           .then(function (j) {
-            var msg = 'shadowReady: ' + (j.shadowReady ? '可安装' : '否') + '\n' +
-              'tools: ' + (j.tools && j.tools.available ? '可访问' : ('不可访问 - ' + ((j.tools && j.tools.reason) || ''))) + '\n' +
+            var hk = j.preExecHook || {};
+            var msg = '过滤钩子: ' + (hk.ready ? '✅ 已注册（tools/pre-execute）' : ('❌ 未就绪' + (hk.error ? ' - ' + hk.error : '（重启插件后生效）'))) + '\n' +
               '已存规则数: ' + j.savedRuleCount + '\n' +
               '启用中的服务器: ' + ((j.activeServers || []).join(', ') || '无') + '\n\n' + (j.note || '');
             toast(j.shadowReady ? 'ok' : 'bad', msg);
@@ -978,7 +978,7 @@ window.__ModuleLoader__.load({
             h(Btn, { key: 's', onClick: saveFilter }, '保存')
           ] },
           h('div', null,
-            h('div', { style: { padding: '8px', marginBottom: '10px', background: 'rgba(255,165,0,.12)', borderLeft: '3px solid #f90' } }, '提示：规则会保存到 filter.json，但当前版本尚未把过滤注入宿主工具注册表（shadow 未启用），因此规则暂不实际生效。可用「查看生效诊断」确认。'),
+            h('div', { style: { padding: '8px', marginBottom: '10px', background: 'rgba(0,180,120,.12)', borderLeft: '3px solid #0a8' } }, '规则已通过 DSH 官方 tools/pre-execute 生效：命中 deny / 不在 allow 名单的 mcp__ 工具会在调用时被拦截（写入 filter.json 即时生效，无需重启）。边界：拦截的是"调用"，工具 schema 仍在上下文中，因此不会减少 token 占用。'),
             (filterBox.rows || []).length === 0 ? h('div', null, '当前没有可过滤的 MCP 服务器。') : null,
             (filterBox.rows || []).map(function (r, i) {
               return h('div', { key: r.server, style: { marginBottom: '12px' } },

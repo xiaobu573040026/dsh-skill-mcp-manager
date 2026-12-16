@@ -292,13 +292,26 @@ export function mountApi(webServer, opts) {
     const d = typeof opts.inspectTools === 'function' ? opts.inspectTools() : { available: false, reason: 'not-wired' };
     const saved = readFilterRules(opts.stateDir);
     const activeServers = Object.keys(saved.rules || {}).filter((k) => (saved.rules[k] || {}).mode !== 'off');
+    // pre-execute 钩子的真实状态来自 apply 时写入的事件账本（不是推断）
+    let hook = { ready: false, at: null, error: null };
+    try {
+      const lines = fs.readFileSync(path.join(opts.stateDir, 'events.jsonl'), 'utf8').trim().split(/\r?\n/);
+      for (let i = lines.length - 1; i >= 0; i -= 1) {
+        try {
+          const o = JSON.parse(lines[i]);
+          if (o && o.kind === 'filter-hook') { hook = { ready: o.ready === true, at: o.at || null, error: null }; break; }
+          if (o && o.kind === 'filter-hook-error') { hook = { ready: false, at: o.at || null, error: o.error || null }; break; }
+        } catch {}
+      }
+    } catch {}
     sendJson(res, 200, {
       ok: true,
       tools: d,
-      shadowReady: !!(d.available && d.hasRegister && d.writable),
+      shadowReady: !!(d.available && d.hasRegister && d.writable), // 仅供历史对照，实际拦截走 pre-execute
+      preExecHook: hook,
       savedRuleCount: Object.keys(saved.rules || {}).length,
       activeServers,
-      note: 'shadow 注入默认未启用：需确认加载顺序与生命周期后再接入真实宿主。',
+      note: '过滤通过 DSH 官方 tools/pre-execute 生效：命中规则的工具在调用时被 cancel；无规则或规则损坏时 fail-open。拦截调用不减少 schema token。若 preExecHook.ready=false，说明插件需重启加载。',
     });
   });
   mount('/mcp/filter/rules', async (req, res) => {

@@ -5,6 +5,36 @@
 
 ---
 
+## v0.25.0 — 2026-12-16（MCP 工具过滤用官方机制真实生效）
+
+### Changed（从"不生效的展示"升级为真实拦截）
+- 此前 filter.json 的规则只保存、不生效（shadow 未注入，UI 已诚实提示）。现改用 DSH 官方 `tools/pre-execute` waterfall：命中 deny / 不在 allow 名单的 `mcp__` 工具在**调用时**被 cancel。
+  证据：`lib/mcp-preexec.mjs` 的 makePreExecHandler（7 条单测：放行/deny/allow/非mcp/尊重上游/损坏fail-open/next只调一次）；`plugin/index.js` 通过 ctx.inject(['tools']) 注册 tctx.on('tools/pre-execute', handler, {prepend:true})；`plugin/api.js` diagnose 新增 preExecHook 真实状态（读 events.jsonl 的 filter-hook 事件）。
+  原因：能力审计发现 shadow monkeypatch 风险高，而官方 pre-execute 是安全拦截点（A-DSH22）。竞品核心卖点由此以安全方式实现。
+  影响：配了规则才生效（天然 opt-in），无规则/损坏时 fail-open，不破坏宿主。**诚实边界**：拦的是"调用"，工具 schema 仍在上下文，不减少 token 占用——UI 提示已明确写清，不夸大。
+- shadow 注入（lib/mcp-shadow.mjs）仍不启用，diagnose 的 shadowReady 字段保留仅供历史对照。
+
+### Added
+- `test/mcp-preexec.test.mjs`：7 条过滤 handler 单测。
+
+### Changed / Fixed / Removed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.25.0）
+- `node --test test/*.test.mjs` → tests 200 / pass 199 / fail 0 / skipped 1
+- `node tools/verify-ui.mjs` → pass=38 fail=0
+
+### 时间线（v0.25.0）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 19:40 | 发现官方 tools/pre-execute 可硬拦工具调用 | A-DSH22 锚点 + dsh-autonomy 源码 |
+| 2026-12-16 19:50 | 用官方机制替代高风险 shadow | 7 条单测 + 全量 199 pass |
+
+### 回退（v0.25.0）
+- 回退到 v0.24.0：`git checkout v0.24.0`
+
+---
+
 ## v0.24.0 — 2026-12-16（备份清理 UI，最后一个内部端点接UI）
 
 ### Added

@@ -23,6 +23,7 @@ import path from "node:path";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
 import { mountApi } from "./api.js";
+import { makePreExecHandler } from "../lib/mcp-preexec.mjs";
 
 export const name = "pstack-triad-rules";
 
@@ -185,6 +186,20 @@ export function apply(ctx, rawConfig = {}) {
   }
   const bytes = Buffer.byteLength(text, "utf8");
   try {
+    // ---------- MCP 工具过滤（官方 tools/pre-execute，fail-open；无规则时完全无感） ----------
+    // 用宿主官方 waterfall 而非 shadow monkeypatch：cancel 只影响当前调用，不碰全局注册。
+    try {
+      ctx.inject(["tools"], (tctx) => {
+        try {
+          if (typeof tctx.on !== 'function') { sink({ kind: 'filter-no-hook' }); return; }
+          const handler = makePreExecHandler(stateDir, ctx.logger || console);
+          const h = tctx.on('tools/pre-execute', handler, { prepend: true });
+          sink({ kind: 'filter-hook', ready: true });
+          try { ctx.effect(() => { try { h && h.dispose && h.dispose(); } catch {} }, 'pstack-triad: filter'); } catch {}
+        } catch (error) { sink({ kind: 'filter-hook-error', error: String((error && error.message) || error) }); }
+      });
+    } catch (error) { sink({ kind: 'filter-hook-inject-error', error: String((error && error.message) || error) }); }
+
     ctx.inject(["systemPrompt"], (sctx) => {
       const candidates = loaded.order ? [loaded.order] : ORDER_CANDIDATES;
       for (const order of candidates) {
