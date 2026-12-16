@@ -693,6 +693,17 @@ window.__ModuleLoader__.load({
           })
           .catch(function (e) { toast('bad', '读取失败：' + String((e && e.message) || e)); });
       }
+      function openFilterDiagnose() {
+        getJson(PREFIX + '/mcp/filter/diagnose')
+          .then(function (j) {
+            var msg = 'shadowReady: ' + (j.shadowReady ? '可安装' : '否') + '\n' +
+              'tools: ' + (j.tools && j.tools.available ? '可访问' : ('不可访问 - ' + ((j.tools && j.tools.reason) || ''))) + '\n' +
+              '已存规则数: ' + j.savedRuleCount + '\n' +
+              '启用中的服务器: ' + ((j.activeServers || []).join(', ') || '无') + '\n\n' + (j.note || '');
+            toast(j.shadowReady ? 'ok' : 'bad', msg);
+          })
+          .catch(function (e) { toast('bad', '诊断失败：' + String((e && e.message) || e)); });
+      }
       function saveFilter() {
         if (!filterBox) return;
         var rules = {};
@@ -856,10 +867,12 @@ window.__ModuleLoader__.load({
                 }))) : null,
         filterBox ? h(Modal, { open: true, title: 'MCP 工具过滤（保存到 filter.json）', onClose: function () { setFilterBox(null); },
           footer: [
+            h(Btn, { key: 'd', onClick: openFilterDiagnose }, '查看生效诊断'),
             h(Btn, { key: 'c', onClick: function () { setFilterBox(null); } }, '取消'),
             h(Btn, { key: 's', onClick: saveFilter }, '保存')
           ] },
           h('div', null,
+            h('div', { style: { padding: '8px', marginBottom: '10px', background: 'rgba(255,165,0,.12)', borderLeft: '3px solid #f90' } }, '提示：规则会保存到 filter.json，但当前版本尚未把过滤注入宿主工具注册表（shadow 未启用），因此规则暂不实际生效。可用「查看生效诊断」确认。'),
             (filterBox.rows || []).length === 0 ? h('div', null, '当前没有可过滤的 MCP 服务器。') : null,
             (filterBox.rows || []).map(function (r, i) {
               return h('div', { key: r.server, style: { marginBottom: '12px' } },

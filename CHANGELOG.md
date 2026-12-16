@@ -5,6 +5,31 @@
 
 ---
 
+## v0.20.3 — 2026-12-16（过滤规则未生效的诚实提示）
+
+### Fixed
+- 过滤规则编辑弹窗此前让用户以为"保存即生效"，但 shadow 尚未注入宿主工具注册表，规则实际不生效。
+  证据：`plugin/client.js` 弹窗顶部橙色提示条 + 「查看生效诊断」按钮（调 /mcp/filter/diagnose 显示 shadowReady、tools 可访问性、已存规则数、启用中服务器）。
+  原因：模板 v2「可证伪」原则——不能让用户误以为未生效的功能已生效。
+  影响：纯提示，不改变过滤机制。
+
+### Added / Changed / Removed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.20.3）
+- `node --test test/*.test.mjs` → tests 185 / pass 185 / fail 0 / skipped 1
+- `node tools/verify-ui.mjs` → pass=34 fail=0
+
+### 时间线（v0.20.3）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 14:00 | 审查发现过滤 UI 缺"未生效"提示 | verify-ui 34/34 |
+
+### 回退（v0.20.3）
+- 回退到 v0.20.2：`git checkout v0.20.2`
+
+---
+
 ## v0.20.2 — 2026-12-16（修：MCP 导入配置解析破坏命令字符串）
 
 ### Fixed
