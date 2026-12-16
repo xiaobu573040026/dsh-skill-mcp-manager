@@ -5,6 +5,31 @@
 
 ---
 
+## v0.20.2 — 2026-12-16（修：MCP 导入配置解析破坏命令字符串）
+
+### Fixed
+- `parseJsonLoose` 原用正则 `,(\s*[}\]])` 去尾逗号，不区分字符串内外，会把命令 `"echo a,}"` 改成 `"echo a}"`，也会把字符串里的 `//`、`/* */` 当注释删掉——直接破坏导入的 MCP 命令。
+  证据：`lib/mcp-import.mjs` 改为状态机（inStr/quote/esc，只在字符串外处理注释与尾逗号）；`test/mcp-import.test.mjs` 新增 3 条回归 → 9 pass；全量 `node --test` → tests 185 / pass 185 / fail 0 / skipped 1。
+  原因：代码审查 + 实机复现（`echo a,}` 被改坏）。
+  影响：MCP 导入解析更可靠；字符串内的逗号/括号/注释符号不再被破坏。
+
+### Added / Changed / Removed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.20.2）
+- `node --test test/*.test.mjs` → tests 185 / pass 185 / fail 0 / skipped 1
+- `node tools/verify-ui.mjs` → pass=34 fail=0
+
+### 时间线（v0.20.2）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 14:35 | 代码审查发现 parseJsonLoose 破坏命令字符串 | test/mcp-import 9 pass |
+
+### 回退（v0.20.2）
+- 回退到 v0.20.1：`git checkout v0.20.1`
+
+---
+
 ## v0.20.1 — 2026-12-16（修：同名技能/ MCP 合并时 scope 取最具体）
 
 ### Fixed

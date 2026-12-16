@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { scanMcpImports } from '../lib/mcp-import.mjs';
+import { scanMcpImports, parseJsonLoose } from '../lib/mcp-import.mjs';
 
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'pstack-import-home-'));
 const project = fs.mkdtempSync(path.join(os.tmpdir(), 'pstack-import-proj-'));
@@ -52,6 +52,21 @@ test('坏 JSON 进 error 字段，不抛错', () => {
 
 test('不存在的来源不产生条目', () => {
   assert.equal(res.sources.some((s) => s.id === 'gemini'), false);
+});
+
+
+test('parseJsonLoose 不破坏字符串内的逗号括号（回归）', () => {
+  const r = parseJsonLoose('{"mcpServers":{"x":{"command":"echo a,}"}}}');
+  assert.equal(r.mcpServers.x.command, 'echo a,}');
+});
+test('parseJsonLoose 不把字符串里的 // 当注释', () => {
+  const r = parseJsonLoose('{"mcpServers":{"x":{"command":"node http://x/y"}}}');
+  assert.equal(r.mcpServers.x.command, 'node http://x/y');
+});
+test('parseJsonLoose 仍处理字符串外的注释与尾逗号', () => {
+  const r = parseJsonLoose('{ // hi\n "mcpServers": {"y": {"command": "ok", "args": ["a",]}}}');
+  assert.equal(r.mcpServers.y.command, 'ok');
+  assert.deepEqual(r.mcpServers.y.args, ['a']);
 });
 
 test.after(() => { try { fs.rmSync(home, { recursive: true, force: true }); } catch {} try { fs.rmSync(project, { recursive: true, force: true }); } catch {} });
