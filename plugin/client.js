@@ -153,6 +153,8 @@ window.__ModuleLoader__.load({
       (list || []).forEach(function (x) { if (x && !seen[x]) { seen[x] = 1; out.push(x); } });
       return out;
     }
+    var SCOPE_RANK = { global: 1, project: 2, session: 3 };
+    function pickScope(a, b) { return (SCOPE_RANK[b] || 0) > (SCOPE_RANK[a] || 0) ? b : (a || b); }
     function mergeSkills(list) {
       var by = {}, out = [];
       (list || []).forEach(function (s) {
@@ -160,10 +162,13 @@ window.__ModuleLoader__.load({
         if (!by[k]) {
           var c = Object.assign({}, s);
           c.profiles = [s.profile];
+          c.scopes = [s.scope].filter(Boolean);
           by[k] = c;
           out.push(c);
-        } else if (by[k].profiles.indexOf(s.profile) < 0) {
-          by[k].profiles.push(s.profile);
+        } else {
+          if (by[k].profiles.indexOf(s.profile) < 0) by[k].profiles.push(s.profile);
+          if (s.scope && by[k].scopes.indexOf(s.scope) < 0) by[k].scopes.push(s.scope);
+          by[k].scope = by[k].scopes.reduce(pickScope, by[k].scope);
         }
       });
       return out;
@@ -175,10 +180,13 @@ window.__ModuleLoader__.load({
         if (!by[k]) {
           var c = Object.assign({}, m);
           c.profiles = [m.profile];
+          c.scopes = [m.scope].filter(Boolean);
           by[k] = c;
           out.push(c);
-        } else if (by[k].profiles.indexOf(m.profile) < 0) {
-          by[k].profiles.push(m.profile);
+        } else {
+          if (by[k].profiles.indexOf(m.profile) < 0) by[k].profiles.push(m.profile);
+          if (m.scope && by[k].scopes.indexOf(m.scope) < 0) by[k].scopes.push(m.scope);
+          by[k].scope = by[k].scopes.reduce(pickScope, by[k].scope);
         }
       });
       return out;

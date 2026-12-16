@@ -5,6 +5,31 @@
 
 ---
 
+## v0.20.1 — 2026-12-16（修：同名技能/ MCP 合并时 scope 取最具体）
+
+### Fixed
+- `mergeSkills` / `mergeMcp` 去重同名条目时，scope 取第一个条目的值。同名技能同时出现在 user-dsh（global）与某 profile（session）时，作用域筛选会归错层。
+  证据：`plugin/client.js` 的 SCOPE_RANK/pickScope + scopes 数组；`tools/verify-ui.mjs` 新增断言 → pass=34 fail=0。
+  原因：v0.16.0 引入 scope 后，去重逻辑未同步聚合。
+  影响：合并条目新增 `scopes` 数组，主 `scope` 取最具体（session > project > global）；筛选行为更准确。
+
+### Added / Changed / Removed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.20.1）
+- `node --test test/*.test.mjs` → tests 182 / pass 182 / fail 0 / skipped 1
+- `node tools/verify-ui.mjs` → pass=34 fail=0
+
+### 时间线（v0.20.1）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 14:20 | 代码审查发现 mergeSkills scope 取首个的问题 | verify-ui 34/34 |
+
+### 回退（v0.20.1）
+- 回退到 v0.20.0：`git checkout v0.20.0`
+
+---
+
 ## v0.20.0 — 2026-12-16（shadow 注入机制可证伪化 + 只读诊断）
 
 ### Added

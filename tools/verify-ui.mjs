@@ -71,6 +71,8 @@ if (T.installedKey) {
 if (T.mergeSkills) {
   const m = T.mergeSkills([{ name: 'x', profile: 'desktop', description: 'd', origin: 'third-party' }, { name: 'x', profile: 'web' }, { name: 'y', profile: 'desktop' }]);
   check('mergeSkills 去重同名并合并 profiles', m.length === 2 && m[0].profiles.length === 2);
+  const ms = T.mergeSkills([{ name: 'x', profile: '(user)', scope: 'global' }, { name: 'x', profile: 'desktop', scope: 'session' }]);
+  check('mergeSkills 同名多 scope 取最具体（session）', ms[0].scope === 'session' && ms[0].scopes.length === 2, JSON.stringify(ms[0]));
 }
 if (T.filterItems) {
   const items = [{ name: 'alpha', origin: 'builtin', category: '视觉', description: 'a' }, { name: 'beta', origin: 'third-party', category: '逆向分析', description: 'b' }];
