@@ -18,6 +18,7 @@ import { listInstalled } from '../lib/market.mjs';
 import { loadRules, renderRules } from './index.js';
 import { runAction, listBackups } from '../lib/actions.mjs';
 import { scanMcpImports } from '../lib/mcp-import.mjs';
+import { groupMcpTools } from '../lib/mcp-tools.mjs';
 import { auditCost, diffBaseline, writeBaseline, planBackupPrune } from '../lib/audit.mjs';
 
 export const PREFIX = '/pstack-triad/api';
@@ -265,6 +266,15 @@ export function mountApi(webServer, opts) {
   mount('/import/mcp', async (req, res) => {
     try { sendJson(res, 200, scanMcpImports({ home: os.homedir(), project: process.cwd() })); }
     catch (error) { sendJson(res, 400, { ok: false, error: String((error && error.message) || error) }); }
+  });
+  /* 读宿主工具注册表里的 mcp__* 工具，按服务器分组（只读）。readTools 由 plugin/index.js 注入。 */
+  mount('/mcp/tools', async (req, res) => {
+    try {
+      const r = typeof opts.readTools === 'function' ? opts.readTools() : { ok: false, reason: 'not-wired' };
+      if (!r || r.ok !== true) { sendJson(res, 200, { ok: false, reason: (r && r.reason) || 'unknown', detail: (r && r.detail) || '' }); return; }
+      const g = groupMcpTools(r.items || []);
+      sendJson(res, 200, { ok: true, servers: g.servers, total: g.total });
+    } catch (error) { sendJson(res, 400, { ok: false, error: String((error && error.message) || error) }); }
   });
   mount('/events', async (req, res) => {
     const url = new URL(String(req.url || '/'), 'http://127.0.0.1');

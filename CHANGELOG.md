@@ -5,6 +5,37 @@
 
 ---
 
+## v0.12.0 — 2026-12-16（MCP 工具清单：读宿主工具注册表）
+
+### Added
+- `GET /mcp/tools`：从宿主工具注册表（`ctx.get('tools')` → `schemas()` 或 `getAll()`）读 `mcp__<server>__*` 工具并按服务器分组（`groupMcpTools` 纯函数）。
+  证据：`lib/mcp-tools.mjs`；`plugin/index.js` 的 `readTools`；`plugin/api.js` 的 `/mcp/tools`；`test/mcp-tools.test.mjs` 4 pass。
+  原因：竞品能看每个 MCP 实际注册了哪些工具；本插件此前只能看到「服务器存在」。
+  影响：只读；读不到工具注册表时返回 reason（service-missing / api-missing / read-failed / bad-shape）并原样显示。
+
+- MCP 页签新增「工具清单」按钮 → 弹窗按服务器显示工具数量与工具名。
+  证据：`plugin/client.js` 的 openMcpTools / toolsBox。
+  原因：同上。
+  影响：无。
+
+### Changed / Fixed / Removed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.12.0）
+- `node --test test/*.test.mjs` → tests 148 / pass 148 / fail 0 / skipped 1
+- `node tools/verify-ui.mjs` → pass=31 fail=0
+
+### 时间线（v0.12.0）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 09:30 | 读 dsh-tools 接口确认 getAll/schemas | tools030 类型定义 |
+| 2026-12-16 09:40 | 写 groupMcpTools + readTools + UI 弹窗 | test/mcp-tools 4 pass |
+
+### 回退（v0.12.0）
+- 回退到 v0.11.0：`git checkout v0.11.0`
+
+---
+
 ## v0.11.0 — 2026-12-16（技能重命名）
 
 ### Added

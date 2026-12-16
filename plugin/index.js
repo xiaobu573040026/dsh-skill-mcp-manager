@@ -129,6 +129,20 @@ export function apply(ctx, rawConfig = {}) {
           version: VERSION,
           dshHome: resolveDshHome(rawConfig || {}),
           stateDir,
+          readTools: () => {
+            try {
+              const reg = wctx.get('tools');
+              if (!reg) return { ok: false, reason: 'service-missing' };
+              let list;
+              if (typeof reg.schemas === 'function') list = reg.schemas();
+              else if (typeof reg.getAll === 'function') list = reg.getAll();
+              else return { ok: false, reason: 'api-missing' };
+              if (!Array.isArray(list)) return { ok: false, reason: 'bad-shape' };
+              return { ok: true, items: list.map((d) => ({ name: d && d.name, description: (d && d.description) || '' })) };
+            } catch (e) {
+              return { ok: false, reason: 'read-failed', detail: String((e && e.message) || e) };
+            }
+          },
         });
         ctx.effect(() => handle.dispose, "pstack-triad: /pstack-triad/api");
         sink({ kind: "api", prefix: handle.prefix });

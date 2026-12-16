@@ -353,7 +353,7 @@ window.__ModuleLoader__.load({
       if (origin !== 'third-party') sections.push({ id: 'builtin', title: '内置 MCP', note: 'DSH 或官方插件自带', items: builtin });
       if (origin !== 'builtin') sections.push({ id: 'third-party', title: '第三方 MCP', note: '由 profile 的 cordis.patch.yml 提供', items: third });
       return h('div', null,
-        h('div', { style: { padding: '0 24px 6px' } }, h(Btn, { onClick: p.onImport }, '＋ 导入其他 Agent 的 MCP')),
+        h('div', { style: { padding: '0 24px 6px' } }, h(Btn, { onClick: p.onImport }, '＋ 导入其他 Agent 的 MCP'), ' ', h(Btn, { onClick: p.onTools }, '工具清单')),
         h(Toolbar, { q: q, onQ: setQ, origin: origin, onOrigin: setOrigin, category: category, onCategory: setCategory, categories: cats, placeholder: '搜索 MCP 名称、命令或来源…' }),
         h('div', { className: 'scm-banner' }, 'MCP 服务器来自各 profile 的 cordis.patch.yml；安装 / 卸载请到「发现」页操作。'),
         list.length === 0 ? h(Empty, { title: '没有匹配的 MCP', hint: '当前没有 MCP 服务器，或筛选条件过滤掉了全部结果。' }) : sections.map(function (sec) {
@@ -573,6 +573,7 @@ window.__ModuleLoader__.load({
       var bks = useState(null); var backupBox = bks[0], setBackupBox = bks[1];
       var mvs = useState(null); var modelBox = mvs[0], setModelBox = mvs[1];
       var cbs = useState(null); var conflictBox = cbs[0], setConflictBox = cbs[1];
+      var tls = useState(null); var toolsBox = tls[0], setToolsBox = tls[1];
 
       function toast(tone, text) {
         var id = String(Date.now()) + '-' + String(Math.random());
@@ -656,6 +657,11 @@ window.__ModuleLoader__.load({
           .then(function () { toast('ok', '已还原 ' + f.name); setBackupBox(null); load(); })
           .catch(function (e) { toast('bad', '还原失败：' + String((e && e.message) || e)); });
       }
+      function openMcpTools() {
+        getJson(PREFIX + '/mcp/tools')
+          .then(function (j) { setToolsBox(j); })
+          .catch(function (e) { toast('bad', '读取工具注册表失败：' + String((e && e.message) || e)); });
+      }
       function openMcpImport() {
         getJson(PREFIX + '/import/mcp')
           .then(function (j) { setImportBox(j); })
@@ -712,7 +718,7 @@ window.__ModuleLoader__.load({
       var body = null;
       if (!data) body = busy ? h(Empty, { title: '正在扫描…', hint: '读取技能 / MCP / 规则清单' }) : h(Empty, { title: '没有数据', hint: err || '点右上角「刷新」重试' });
       else if (tab === 'skills') body = h(SkillsPane, { data: data, onDetail: openDetail, onUninstall: askUninstall, onToggle: doToggle, onNew: openNewSkill, onModelView: openModelView });
-      else if (tab === 'mcp') body = h(McpPane, { data: data, onDetail: openDetail, onUninstall: askUninstall, onToggle: doToggle, onImport: openMcpImport });
+      else if (tab === 'mcp') body = h(McpPane, { data: data, onDetail: openDetail, onUninstall: askUninstall, onToggle: doToggle, onImport: openMcpImport, onTools: openMcpTools });
       else if (tab === 'rules') body = h(RulesPane, { data: data });
       else body = h(DiscoverPane, { data: data, onInstalled: load, toast: toast });
 
@@ -791,6 +797,18 @@ window.__ModuleLoader__.load({
           h('div', null,
             (conflictBox.conflicts || []).length === 0 ? h('div', null, '没有冲突。') : h('div', { className: 'scm-pre' }, conflictSummary(conflictBox.conflicts).join('\n')),
             (conflictBox.errors || []).length ? h('div', null, '扫描错误：', h('div', { className: 'scm-pre' }, conflictBox.errors.join('\n'))) : null)) : null,
+        toolsBox ? h(Modal, { open: true, title: 'MCP 工具清单（模型可见）', onClose: function () { setToolsBox(null); },
+          footer: [h(Btn, { key: 'c', onClick: function () { setToolsBox(null); } }, '关闭')] },
+          toolsBox.ok !== true
+            ? h('div', null, '读取失败：' + (toolsBox.reason || toolsBox.error || '未知') + (toolsBox.detail ? ' — ' + toolsBox.detail : ''))
+            : h('div', null,
+                Object.keys(toolsBox.servers || {}).length === 0 ? h('div', null, '工具注册表里没有 mcp__* 工具。') : null,
+                Object.keys(toolsBox.servers || {}).map(function (sn) {
+                  var list = toolsBox.servers[sn] || [];
+                  return h('div', { key: sn, style: { marginBottom: '10px' } },
+                    h('div', null, h('b', null, sn), ' · ' + list.length + ' 个工具'),
+                    h('div', { className: 'scm-pre' }, list.map(function (t) { return t.name; }).join('\n')));
+                }))) : null,
         h(Modal, { open: !!confirmBox, title: confirmBox ? (confirmBox.action === 'skill-delete' ? ('删除 ' + confirmBox.name) : ('卸载 ' + confirmBox.name)) : '确认', onClose: function () { setConfirmBox(null); },
           footer: [
             h(Btn, { key: 'c', onClick: function () { setConfirmBox(null); } }, '取消'),
