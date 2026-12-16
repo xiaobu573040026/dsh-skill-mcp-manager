@@ -5,6 +5,35 @@
 
 ---
 
+## v0.23.3 — 2026-12-16（修正过时的重启提示）
+
+### Fixed
+- `market.mjs` 的 install/upgrade 提示此前说"宿主需要重启才会加载新条目/新版"，与实测行为矛盾：actions.mjs:11 已实测改 config 值 3~6 秒触发 HMR 热重载，round3 也实测规则改动后无需重启即刻注入系统提示。旧文案会让用户白白重启 DSH。
+  证据：`lib/market.mjs` 两处 note 改为"已写入配置；宿主 HMR 开启时约 3~6 秒热重载，HMR 关闭或加载失败才需重启（可用注入证据面板核对）"；新增回归测试断言源码不再有旧文案。依据 triad/02 §"热重载期望落空"+ 本地实测。
+  原因：能力审计对照 DSH 官方机制文档，发现口径不一致会让用户误判生效时机。
+  影响：仅文案，不改变写入行为；把"必然重启"改为"条件性重启"并给出核对入口。
+
+### Added
+- `test/market-reload-note.test.mjs`：2 条回归（无过时重启文案 / 两处均有热重载口径）。
+
+### Changed / Removed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.23.3）
+- `node --test test/*.test.mjs` → tests 191 / pass 190 / fail 0 / skipped 1
+- `node tools/verify-ui.mjs` → pass=37 fail=0
+
+### 时间线（v0.23.3）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 19:25 | 对照 triad/02:479 发现重启文案过时 | 与实测 HMR 矛盾 |
+| 2026-12-16 19:30 | 修正文案 + 2 条回归 | 全量 190 pass |
+
+### 回退（v0.23.3）
+- 回退到 v0.23.2：`git checkout v0.23.2`
+
+---
+
 ## v0.23.2 — 2026-12-16（serverName 正则对齐 DSH，修复加载失败）
 
 ### Fixed
