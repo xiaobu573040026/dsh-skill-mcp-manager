@@ -5,6 +5,35 @@
 
 ---
 
+## v0.23.2 — 2026-12-16（serverName 正则对齐 DSH，修复加载失败）
+
+### Fixed
+- `mcp.add` / 市场安装的 serverName 校验此前用 `[A-Za-z0-9_.-]+`（允许点、无长度上限），而 DSH `dsh-mcp-client` 的 config.ts:26 要求 `^[A-Za-z0-9_-]{1,32}$`。含点或超长的名字被写进 patch 后 DSH 加载失败——又一次"写进去了但没生效"。
+  证据：`lib/actions.mjs` 与 `lib/market.mjs` 统一改为 DSH 官方正则；市场生成的 serverName 上限从 60 改为 32；实测 bad.name / 40 字符名在修复前均被 ACCEPTED，修复后被拒绝且不写 patch。依据 triad/02 §"serverName 过宽"。
+  原因：能力审计对照 DSH 官方机制文档，逐个核对针对本插件的负面判断。
+  影响：用户不能再创建 DSH 加载不了的 MCP 名；已有含点旧条目不受影响（只拦新增）。
+
+### Added
+- `test/servername-validation.test.mjs`：4 条回归（合法名通过 / 含点拒绝 / 超长拒绝 / 空名拒绝）。
+
+### Changed / Removed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.23.2）
+- `node --test test/*.test.mjs` → tests 189 / pass 188 / fail 0 / skipped 1
+- `node tools/verify-ui.mjs` → pass=37 fail=0
+
+### 时间线（v0.23.2）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 19:12 | 扫描 02 文档找到 serverName 过宽判断 | triad/02:470 |
+| 2026-12-16 19:18 | 统一正则 + 4 条回归测试 | 实测拒绝非法名，全量 188 pass |
+
+### 回退（v0.23.2）
+- 回退到 v0.23.1：`git checkout v0.23.1`
+
+---
+
 ## v0.23.1 — 2026-12-16（修复 MCP 启停是无效开关）
 
 ### Fixed
