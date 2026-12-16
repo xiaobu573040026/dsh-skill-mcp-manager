@@ -5,6 +5,34 @@
 
 ---
 
+## v0.16.0 — 2026-12-16（作用域视图：全局/项目/会话，只读）
+
+### Added
+- `lib/scope-view.mjs` 的 `scopeOf` / `annotateScopes` / `scopeCounts`：按 source/profile 线索把技能与 MCP 标注为 global/project/session。
+  证据：`test/scope-view.test.mjs` 6 pass；本机实测 buildState → skills {global:67, project:0, session:18}、mcp {session:1}。
+  原因：竞品提供全局/项目/会话三层管理；本插件此前没有层级概念。
+  影响：只读展示视图——不改写 loader 行、不写会话作用域。真正的三层分别启停属更大架构改造，未在本版实现。
+- `buildState` 给技能与 MCP 附 `scope` 并输出 `state.scopes`；技能页/MCP 页 Toolbar 增加「全部层级/全局/项目/会话」筛选；头部显示层级计数。
+  证据：`plugin/client.js` 的 filterItems 第 5 参数 + Toolbar；`tools/verify-ui.mjs` 新增 2 断言 → pass=33。
+  影响：filterItems 的 scope 参数可选，3 参数旧调用行为不变。
+
+### Changed / Fixed / Removed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.16.0）
+- `node --test test/*.test.mjs` → tests 162 / pass 162 / fail 0 / skipped 1
+- `node tools/verify-ui.mjs` → pass=33 fail=0
+
+### 时间线（v0.16.0）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 13:05 | 设计只读 scope 视图（不写 loader 行） | 决策记录 |
+| 2026-12-16 13:15 | scope-view 6 测试 + UI 筛选 | verify-ui 33/33 |
+
+### 回退（v0.16.0）
+- 回退到 v0.15.0：`git checkout v0.15.0`
+
+---
 ## v0.15.0 — 2026-12-16（修：MCP 工具归属 longest-prefix）
 
 ### Fixed

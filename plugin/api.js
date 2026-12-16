@@ -20,6 +20,7 @@ import { runAction, listBackups } from '../lib/actions.mjs';
 import { scanMcpImports } from '../lib/mcp-import.mjs';
 import { groupMcpTools } from '../lib/mcp-tools.mjs';
 import { computeMcpStatus } from '../lib/mcp-status.mjs';
+import { scopeOf, scopeCounts } from '../lib/scope-view.mjs';
 import { auditCost, diffBaseline, writeBaseline, planBackupPrune } from '../lib/audit.mjs';
 
 export const PREFIX = '/pstack-triad/api';
@@ -219,6 +220,9 @@ export function buildState(opts) {
   } catch (error) {
     for (const m of out.mcp) m.status = 'unmounted';
   }
+  for (const s of out.skills) s.scope = scopeOf(s);
+  for (const m of out.mcp) m.scope = scopeOf(m);
+  out.scopes = { skills: scopeCounts(out.skills), mcp: scopeCounts(out.mcp) };
   out.stats = {
     profiles: out.profiles.length,
     entries: out.profiles.reduce((n, p) => n + p.counts.entries, 0),

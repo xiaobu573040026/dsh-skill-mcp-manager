@@ -183,11 +183,12 @@ window.__ModuleLoader__.load({
       });
       return out;
     }
-    function filterItems(list, q, origin, category) {
+    function filterItems(list, q, origin, category, scope) {
       var qq = String(q || '').trim().toLowerCase();
       return (list || []).filter(function (it) {
         if (origin && origin !== 'all' && it.origin !== origin) return false;
         if (category && category !== 'all' && it.category !== category) return false;
+        if (scope && scope !== 'all' && it.scope !== scope) return false;
         if (!qq) return true;
         var hay = [it.name, it.serverName, it.title, it.description, it.owner, it.category, it.id].filter(Boolean).join(' ').toLowerCase();
         return hay.indexOf(qq) >= 0;
@@ -306,6 +307,9 @@ window.__ModuleLoader__.load({
         h('div', { className: 'scm-seg', role: 'group', 'aria-label': '来源筛选' }, ['all', 'builtin', 'third-party'].map(function (v) {
           return h('button', { key: v, type: 'button', className: p.origin === v ? 'on' : '', onClick: function () { p.onOrigin(v); } }, v === 'all' ? '全部' : (v === 'builtin' ? '内置' : '第三方'));
         })),
+        h('div', { className: 'scm-seg', role: 'group', 'aria-label': '作用域筛选' }, ['all', 'global', 'project', 'session'].map(function (v) {
+          return h('button', { key: v, type: 'button', className: p.scope === v ? 'on' : '', onClick: function () { p.onScope(v); } }, v === 'all' ? '全部层级' : (v === 'global' ? '全局' : (v === 'project' ? '项目' : '会话')));
+        })),
         h('div', { className: 'scm-chips' }, h('button', { type: 'button', className: 'scm-chip' + (p.category === 'all' ? ' on' : ''), onClick: function () { p.onCategory('all'); } }, '全部分类'), (p.categories || []).map(function (c) {
           return h('button', { key: c, type: 'button', className: 'scm-chip' + (p.category === c ? ' on' : ''), onClick: function () { p.onCategory(c); } }, c);
         })));
@@ -316,9 +320,10 @@ window.__ModuleLoader__.load({
       var qs = useState(''); var q = qs[0], setQ = qs[1];
       var os = useState('all'); var origin = os[0], setOrigin = os[1];
       var cs = useState('all'); var category = cs[0], setCategory = cs[1];
+      var ss = useState('all'); var scope = ss[0], setScope = ss[1];
       var all = useMemo(function () { return mergeSkills((p.data && p.data.skills) || []); }, [p.data && p.data.skills]);
       var cats = useMemo(function () { return uniq(all.map(function (s) { return s.category; })); }, [all]);
-      var list = useMemo(function () { return filterItems(all, q, origin, category); }, [all, q, origin, category]);
+      var list = useMemo(function () { return filterItems(all, q, origin, category, scope); }, [all, q, origin, category, scope]);
       var builtin = list.filter(function (s) { return s.origin === 'builtin'; });
       var third = list.filter(function (s) { return s.origin !== 'builtin'; });
       var sections = [];
@@ -326,7 +331,7 @@ window.__ModuleLoader__.load({
       if (origin !== 'builtin') sections.push({ id: 'third-party', title: '第三方技能', note: '由插件或市场安装', items: third });
       return h('div', null,
         h('div', { style: { padding: '0 24px 6px' } }, h(Btn, { onClick: p.onNew }, '＋ 新建技能'), ' ', h(Btn, { onClick: p.onModelView }, '模型视角')),
-        h(Toolbar, { q: q, onQ: setQ, origin: origin, onOrigin: setOrigin, category: category, onCategory: setCategory, categories: cats, placeholder: '搜索技能名称、描述或来源…' }),
+        h(Toolbar, { q: q, onQ: setQ, origin: origin, onOrigin: setOrigin, category: category, onCategory: setCategory, scope: scope, onScope: setScope, categories: cats, placeholder: '搜索技能名称、描述或来源…' }),
         used(p.data) ? h('div', { className: 'scm-banner' }, '技能来源：宿主内置 + 插件自带 + 用户/项目扫描根；可卸载项来自市场台账。') : null,
         list.length === 0 ? h(Empty, { title: '没有匹配的技能', hint: '换个关键词，或切换来源 / 分类筛选。' }) : sections.map(function (sec) {
           if (!sec.items.length) return null;
@@ -346,9 +351,10 @@ window.__ModuleLoader__.load({
       var qs = useState(''); var q = qs[0], setQ = qs[1];
       var os = useState('all'); var origin = os[0], setOrigin = os[1];
       var cs = useState('all'); var category = cs[0], setCategory = cs[1];
+      var ss = useState('all'); var scope = ss[0], setScope = ss[1];
       var all = useMemo(function () { return mergeMcp((p.data && p.data.mcp) || []); }, [p.data && p.data.mcp]);
       var cats = useMemo(function () { return uniq(all.map(function (m) { return m.category; })); }, [all]);
-      var list = useMemo(function () { return filterItems(all, q, origin, category); }, [all, q, origin, category]);
+      var list = useMemo(function () { return filterItems(all, q, origin, category, scope); }, [all, q, origin, category, scope]);
       var builtin = list.filter(function (m) { return m.origin === 'builtin'; });
       var third = list.filter(function (m) { return m.origin !== 'builtin'; });
       var sections = [];
@@ -356,7 +362,7 @@ window.__ModuleLoader__.load({
       if (origin !== 'builtin') sections.push({ id: 'third-party', title: '第三方 MCP', note: '由 profile 的 cordis.patch.yml 提供', items: third });
       return h('div', null,
         h('div', { style: { padding: '0 24px 6px' } }, h(Btn, { onClick: p.onImport }, '＋ 导入其他 Agent 的 MCP'), ' ', h(Btn, { onClick: p.onTools }, '工具清单')),
-        h(Toolbar, { q: q, onQ: setQ, origin: origin, onOrigin: setOrigin, category: category, onCategory: setCategory, categories: cats, placeholder: '搜索 MCP 名称、命令或来源…' }),
+        h(Toolbar, { q: q, onQ: setQ, origin: origin, onOrigin: setOrigin, category: category, onCategory: setCategory, scope: scope, onScope: setScope, categories: cats, placeholder: '搜索 MCP 名称、命令或来源…' }),
         h('div', { className: 'scm-banner' }, 'MCP 服务器来自各 profile 的 cordis.patch.yml；安装 / 卸载请到「发现」页操作。'),
         list.length === 0 ? h(Empty, { title: '没有匹配的 MCP', hint: '当前没有 MCP 服务器，或筛选条件过滤掉了全部结果。' }) : sections.map(function (sec) {
           if (!sec.items.length) return null;
@@ -737,6 +743,7 @@ window.__ModuleLoader__.load({
             h('h2', { className: 'scm-title' }, '技能 MCP 管理'),
             h('div', { className: 'scm-sub' }, 'Skills · MCP · Rules — DSH 扩展统一管理器')),
           h('div', { className: 'scm-head-actions' },
+            data && data.scopes ? h('span', { className: 'scm-stat' }, '层级 全' + data.scopes.skills.global + '/项' + data.scopes.skills.project + '/会' + data.scopes.skills.session) : null,
             data ? h('span', { className: 'scm-stat' }, '技能 ' + skills.length) : null,
             data ? h('span', { className: 'scm-stat' }, 'MCP ' + mcps.length) : null,
             data && data.version ? h('span', { className: 'scm-stat' }, 'v' + data.version) : null,

@@ -78,6 +78,11 @@ if (T.filterItems) {
   check('filterItems 关键词命中描述', T.filterItems(items, '逆向', 'all', 'all').length === 1);
   check('filterItems category 过滤', T.filterItems(items, '', 'all', '视觉').length === 1);
 }
+if (T.filterItems) {
+  const sitems = [{ name: 'a', scope: 'global' }, { name: 'b', scope: 'project' }, { name: 'c', scope: 'session' }];
+  check('filterItems scope=project 过滤', T.filterItems(sitems, '', 'all', 'all', 'project').length === 1 && T.filterItems(sitems, '', 'all', 'all', 'project')[0].name === 'b');
+  check('filterItems 不传 scope 保持全部（向后兼容）', T.filterItems(sitems, '', 'all', 'all').length === 3);
+}
 if (T.modelView) {
   const mv = T.modelView([{ name: 'a' }, { name: 'b', disabled: true }, { name: 'c', disabled: false }]);
   check('modelView 把 disabled 的技能归入 hidden', mv.visible.join(',') === 'a,c' && mv.hidden.join(',') === 'b', JSON.stringify(mv));
