@@ -5,6 +5,37 @@
 
 ---
 
+## v0.20.0 — 2026-12-16（shadow 注入机制可证伪化 + 只读诊断）
+
+### Added
+- `lib/mcp-shadow.mjs`：tools.register 阴影安装封装（竞品同思路），装后回读验证、decide 抛错 fail-open、restore 精确还原。6 条测试覆盖（放行/拦截/还原/fail-open/无服务/不可写）。
+  证据：`test/mcp-shadow.test.mjs` 6 pass。
+  原因：host shadow 是过滤链路最后一环，但 monkeypatch 宿主全局服务风险高，先做成可独立测试的模块。
+  影响：默认不安装到真实宿主。
+- `GET /mcp/filter/diagnose`：只读诊断 tools 服务是否可访问、register 是否可写、shadowReady、已保存规则数、启用中的服务器，并给出"默认未启用"的说明。
+  证据：`plugin/index.js` 的 inspectTools + `plugin/api.js`；全量 `node --test` → tests 182 / pass 182 / fail 0 / skipped 1。
+  影响：只读，无副作用。
+
+### Changed / Fixed / Removed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.20.0）
+- `node --test test/*.test.mjs` → tests 182 / pass 182 / fail 0 / skipped 1
+- `node tools/verify-ui.mjs` → pass=33 fail=0
+
+### 时间线（v0.20.0）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 14:00 | 读竞品 installShadow，做成可证伪模块 + 只读诊断 | test/mcp-shadow 6 pass |
+
+### 诚实缺口
+- shadow 未接入真实宿主：加载顺序/生命周期未实测，monkeypatch 故障面是全局工具注册，需证据后再决定。
+
+### 回退（v0.20.0）
+- 回退到 v0.19.0：`git checkout v0.19.0`
+
+---
+
 ## v0.19.0 — 2026-12-16（过滤规则编辑 UI）
 
 ### Added

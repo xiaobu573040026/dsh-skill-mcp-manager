@@ -129,6 +129,24 @@ export function apply(ctx, rawConfig = {}) {
           version: VERSION,
           dshHome: resolveDshHome(rawConfig || {}),
           stateDir,
+          inspectTools: () => {
+            try {
+              const v = ctx.get('tools');
+              if (!v) return { available: false, reason: 'tools service not injected' };
+              const ORIGINAL = Symbol.for('cordis.original');
+              let target = v;
+              try { const behind = Reflect.get(v, ORIGINAL); if (behind && typeof behind === 'object') target = behind; } catch {}
+              const d = Object.getOwnPropertyDescriptor(target, 'register') || Object.getOwnPropertyDescriptor(Object.getPrototypeOf(target) || {}, 'register');
+              return {
+                available: true,
+                hasRegister: typeof v.register === 'function',
+                writable: !!(d && (d.writable === true || typeof d.set === 'function')),
+                configurable: !!(d && d.configurable),
+                own: !!(d && Object.hasOwn(target, 'register')),
+                reason: (d && (d.writable === true || typeof d.set === 'function')) ? 'shadow-installable' : 'register not writable',
+              };
+            } catch (e) { return { available: false, reason: String((e && e.message) || e) }; }
+          },
           readTools: () => {
             try {
               const reg = wctx.get('tools');

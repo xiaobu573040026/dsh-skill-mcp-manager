@@ -300,6 +300,20 @@ export function mountApi(webServer, opts) {
       sendJson(res, 200, { ok: true, servers: g.servers, status: st, total: g.total });
     } catch (error) { sendJson(res, 400, { ok: false, error: String((error && error.message) || error) }); }
   });
+  mount('/mcp/filter/diagnose', async (req, res) => {
+    if (String(req.method || '').toUpperCase() !== 'GET') { sendJson(res, 405, { ok: false, error: 'GET only' }); return; }
+    const d = typeof opts.inspectTools === 'function' ? opts.inspectTools() : { available: false, reason: 'not-wired' };
+    const saved = readFilterRules(opts.stateDir);
+    const activeServers = Object.keys(saved.rules || {}).filter((k) => (saved.rules[k] || {}).mode !== 'off');
+    sendJson(res, 200, {
+      ok: true,
+      tools: d,
+      shadowReady: !!(d.available && d.hasRegister && d.writable),
+      savedRuleCount: Object.keys(saved.rules || {}).length,
+      activeServers,
+      note: 'shadow 注入默认未启用：需确认加载顺序与生命周期后再接入真实宿主。',
+    });
+  });
   mount('/mcp/filter/rules', async (req, res) => {
     if (String(req.method || '').toUpperCase() !== 'GET') { sendJson(res, 405, { ok: false, error: 'GET only' }); return; }
     try { sendJson(res, 200, { ok: true, ...readFilterRules(opts.stateDir) }); }
