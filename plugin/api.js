@@ -22,6 +22,7 @@ import { groupMcpTools } from '../lib/mcp-tools.mjs';
 import { computeMcpStatus } from '../lib/mcp-status.mjs';
 import { scopeOf, scopeCounts } from '../lib/scope-view.mjs';
 import { judge } from '../lib/mcp-filter.mjs';
+import { readRules as readFilterRules, writeRules as writeFilterRules } from '../lib/filter-store.mjs';
 import { auditCost, diffBaseline, writeBaseline, planBackupPrune } from '../lib/audit.mjs';
 
 export const PREFIX = '/pstack-triad/api';
@@ -299,12 +300,27 @@ export function mountApi(webServer, opts) {
       sendJson(res, 200, { ok: true, servers: g.servers, status: st, total: g.total });
     } catch (error) { sendJson(res, 400, { ok: false, error: String((error && error.message) || error) }); }
   });
+  mount('/mcp/filter/rules', async (req, res) => {
+    if (String(req.method || '').toUpperCase() !== 'GET') { sendJson(res, 405, { ok: false, error: 'GET only' }); return; }
+    try { sendJson(res, 200, { ok: true, ...readFilterRules(opts.stateDir) }); }
+    catch (error) { sendJson(res, 400, { ok: false, error: String((error && error.message) || error) }); }
+  });
+  /* 保存过滤规则（原子写 + 备份 + 回读校验）。 */
+  mount('/mcp/filter/rules/save', async (req, res) => {
+    if (String(req.method || '').toUpperCase() !== 'POST') { sendJson(res, 405, { ok: false, error: 'POST only' }); return; }
+    const body = await readBody(req);
+    let rules;
+    try { const j = JSON.parse(body || '{}'); rules = j && j.rules; }
+    catch { sendJson(res, 400, { ok: false, error: 'bad json' }); return; }
+    try { const r = writeFilterRules(opts.stateDir, rules); sendJson(res, 200, r); }
+    catch (error) { sendJson(res, 400, { ok: false, error: String((error && error.message) || error) }); }
+  });
   /* 只读预览：给定每条规则 {server:{mode,tools}}，预判当前工具注册表里每个 mcp__ 工具的放行/拦截。不装 shadow、不改状态。 */
   mount('/mcp/filter/preview', async (req, res) => {
     if (String(req.method || '').toUpperCase() !== 'POST') { sendJson(res, 405, { ok: false, error: 'POST only' }); return; }
     const body = await readBody(req);
     let rules = {};
-    try { const j = JSON.parse(body || '{}'); rules = (j && j.rules && typeof j.rules === 'object') ? j.rules : {}; }
+    try { const j = JSON.parse(body || '{}'); rules = (j && j.rules && typeof j.rules === 'object') ? j.rules : readFilterRules(opts.stateDir).rules; }
     catch (error) { sendJson(res, 400, { ok: false, error: 'bad json' }); return; }
     try {
       const r = typeof opts.readTools === 'function' ? opts.readTools() : { ok: false, reason: 'not-wired' };

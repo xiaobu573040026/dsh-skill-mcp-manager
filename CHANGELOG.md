@@ -5,6 +5,34 @@
 
 ---
 
+## v0.18.0 — 2026-12-16（过滤规则持久化 filter.json）
+
+### Added
+- `lib/filter-store.mjs`：读写 stateDir/filter.json（{version,rules}），normalizeRules 校验 mode/serverName/tools，原子写（tmp→回读→rename）+ 写前 .bak。
+  证据：`test/filter-store.test.mjs` 6 pass。
+  原因：v0.17.0 的过滤规则只能经请求体传入，无法保存；持久化是 host shadow 注入前的必要基础设施。
+  影响：filter.json 独立存放，不进 system prompt、不碰 rules.json。
+- `GET /mcp/filter/rules` 读规则；`POST /mcp/filter/rules/save` 保存；`/mcp/filter/preview` 未传 rules 时默认用已保存规则。
+  证据：`plugin/api.js`；全量 `node --test` → tests 176 / pass 176 / fail 0 / skipped 1。
+  影响：无。
+
+### Changed / Fixed / Removed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.18.0）
+- `node --test test/*.test.mjs` → tests 176 / pass 176 / fail 0 / skipped 1
+- `node tools/verify-ui.mjs` → pass=33 fail=0
+
+### 时间线（v0.18.0）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 13:35 | 加 filter-store 持久化 + 读写端点 | test/filter-store 6 pass |
+
+### 回退（v0.18.0）
+- 回退到 v0.17.0：`git checkout v0.17.0`
+
+---
+
 ## v0.17.0 — 2026-12-16（MCP 工具过滤规则引擎 + 只读预览）
 
 ### Added
