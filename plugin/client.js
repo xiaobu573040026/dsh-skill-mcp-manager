@@ -592,6 +592,7 @@ window.__ModuleLoader__.load({
       var cbs = useState(null); var conflictBox = cbs[0], setConflictBox = cbs[1];
       var dfs = useState(null); var driftBox = dfs[0], setDriftBox = dfs[1];
       var evs = useState(null); var eventsBox = evs[0], setEventsBox = evs[1];
+      var cst = useState(null); var costBox = cst[0], setCostBox = cst[1];
       var tls = useState(null); var toolsBox = tls[0], setToolsBox = tls[1];
       var fls = useState(null); var filterBox = fls[0], setFilterBox = fls[1];
 
@@ -666,6 +667,11 @@ window.__ModuleLoader__.load({
         postJson('/action', { op: 'mcp.reconnect', serverName: it.serverName })
           .then(function () { toast('ok', '已重连 ' + it.serverName); load(); })
           .catch(function (e) { toast('bad', '重连失败：' + String((e && e.message) || e)); });
+      }
+      function openCost() {
+        getJson(PREFIX + '/audit')
+          .then(function (j) { setCostBox(j); })
+          .catch(function (e) { toast('bad', '审计失败：' + String((e && e.message) || e)); });
       }
       function openEvents() {
         getJson(PREFIX + '/events?limit=30')
@@ -803,6 +809,7 @@ window.__ModuleLoader__.load({
             data && data.version ? h('span', { className: 'scm-stat' }, 'v' + data.version) : null,
             data ? h(Btn, { onClick: openConflicts }, '冲突 ' + ((data.conflicts || []).length)) : null,
             h(Btn, { onClick: function () { openDrift(false); } }, '漂移'),
+            h(Btn, { onClick: openCost }, '成本'),
             h(Btn, { onClick: openEvents }, '注入证据'),
             h(Btn, { onClick: openBackups }, '备份'),
             h(Btn, { onClick: load, disabled: busy }, busy ? '扫描中…' : '刷新'))),
@@ -863,6 +870,19 @@ window.__ModuleLoader__.load({
             h('div', { className: 'scm-pre' }, modelBox.visible.join(', ') || '（无）'),
             h('div', null, '已停用（' + modelBox.hidden.length + '）'),
             h('div', { className: 'scm-pre' }, modelBox.hidden.join(', ') || '（无）'))) : null,
+        costBox ? h(Modal, { open: true, title: '上下文成本审计', onClose: function () { setCostBox(null); },
+          footer: [h(Btn, { key: 'c', onClick: function () { setCostBox(null); } }, '关闭')] },
+          h('div', null,
+            h('div', null, '常驻合计 ≈ ' + (costBox.resident && costBox.resident.totalTokens || 0) + ' tokens（规则段 + 技能目录 + 宿主内置，估算）'),
+            costBox.resident && costBox.resident.ruleSection ? h('div', null, '规则段：' + (costBox.resident.ruleSection.bytes || 0) + 'B / ' + (costBox.resident.ruleSection.tokens || 0) + ' tokens') : null,
+            costBox.resident && costBox.resident.skillCatalog ? h('div', null, '技能目录：' + costBox.resident.skillCatalog.count + ' 条 / ' + costBox.resident.skillCatalog.tokens + ' tokens') : null,
+            costBox.resident && costBox.resident.hostBundle ? h('div', null, '宿主内置 skill：' + costBox.resident.hostBundle.count + ' 个 / ' + costBox.resident.hostBundle.tokens + ' tokens') : null,
+            costBox.onDemand && costBox.onDemand.skillBodies ? h('div', null, '按需 SKILL.md 正文：' + costBox.onDemand.skillBodies.count + ' 个 / ' + costBox.onDemand.skillBodies.tokens + ' tokens（调用时才进上下文）') : null,
+            costBox.mcp ? h('div', null, 'MCP：' + costBox.mcp.servers + ' 台（工具 schema 成本静态不可测，未计入）') : null,
+            (costBox.hotspots || []).length ? h('div', null, '热点 top5：', h('div', { className: 'scm-pre' }, costBox.hotspots.slice(0,5).map(function (h2) { return (h2.name || h2.id || '?') + ' · ' + (h2.tokens || 0) + ' tokens'; }).join('\n'))) : null,
+            (costBox.findings || []).length ? h('div', null, '提示：', h('div', { className: 'scm-pre' }, costBox.findings.slice(0,8).map(function (f) { return typeof f === 'string' ? f : (f.text || f.message || JSON.stringify(f)); }).join('\n'))) : null,
+            h('div', { className: 'scm-note', style: { marginTop: '8px' } }, costBox.caveat || '')
+          )) : null,
         eventsBox !== null ? h(Modal, { open: true, title: '注入证据（插件实际执行记录）', onClose: function () { setEventsBox(null); },
           footer: [h(Btn, { key: 'c', onClick: function () { setEventsBox(null); } }, '关闭')] },
           h('div', null,

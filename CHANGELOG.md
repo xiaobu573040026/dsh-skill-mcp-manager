@@ -5,6 +5,30 @@
 
 ---
 
+## v0.22.2 — 2026-12-16（上下文成本审计面板）
+
+### Added
+- 头部新增「成本」按钮 → 弹窗显示 /audit 的真实审计结果：常驻 tokens 合计（规则段 + 技能目录 + 宿主内置 skill）、按需 SKILL.md 正文 tokens、MCP 台数（工具 schema 静态不可测、明确未计入）、热点 top5、findings 与口径 caveat。
+  证据：`plugin/client.js` 的 openCost / costBox；已有 `plugin/api.js` /audit 与 `lib/audit.mjs` auditCost；全量 `node --test` → tests 184 / pass 183 / fail 0。
+  原因：能力审计发现 /audit 已实现但 UI 未调用。它读 DSH 真实配置算上下文占用，且自身明确标注口径与不可测项（不虚假计数），符合可证伪原则。
+
+### Changed / Fixed / Removed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.22.2）
+- `node --test test/*.test.mjs` → tests 184 / pass 183 / fail 0 / skipped 1
+- `node tools/verify-ui.mjs` → pass=34 fail=0
+
+### 时间线（v0.22.2）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 15:30 | 接 /audit 为成本审计面板 | verify-ui 34/34 |
+
+### 回退（v0.22.2）
+- 回退到 v0.22.1：`git checkout v0.22.1`
+
+---
+
 ## v0.22.1 — 2026-12-16（注入证据面板）
 
 ### Added
