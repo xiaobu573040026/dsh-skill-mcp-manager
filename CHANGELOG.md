@@ -5,6 +5,35 @@
 
 ---
 
+## v0.22.0 — 2026-12-16（配置漂移面板）
+
+### Added
+- 头部新增「漂移」按钮 → 弹窗对比基线快照与当前 DSH 配置：profile patch 的 sha8/字节/条目数变化、技能与 MCP 增删名单。无基线时提示并提供「重建基线」按钮（调 /drift?snapshot=1）。
+  证据：`plugin/client.js` 的 openDrift / driftBox；已有 `plugin/api.js` /drift 端点与 `lib/audit.mjs` diffBaseline；全量 `node --test` → tests 184 / pass 183 / fail 0。
+  原因：能力审计发现 /audit /drift /prune /events 四个端点已实现但 UI 从未调用。/drift 比对的是 DSH 真实配置（profile/patch/skills/mcp），对排查"配置何时被改"真实有效。
+  影响：只读比对 + 显式重建基线，不改 DSH 配置。
+
+### Added（文档）
+- `work/refs/pstack-triad-capability-audit.md`：能力清单与生效性审计（判据=DSH 真实加载/执行）。
+
+### Changed / Fixed / Removed / Deprecated / Security / Performance
+（无）
+
+### 验证（v0.22.0）
+- `node --test test/*.test.mjs` → tests 184 / pass 183 / fail 0 / skipped 1
+- `node tools/verify-ui.mjs` → pass=34 fail=0
+
+### 时间线（v0.22.0）
+| 🕐 时间 | 事件 | 结果 / 证据 |
+|---|---|---|
+| 2026-12-16 15:00 | 新目标 round1：建立能力清单审计 | capability-audit.md 落盘 |
+| 2026-12-16 15:10 | 把 /drift 真实能力接进 UI | verify-ui 34/34 |
+
+### 回退（v0.22.0）
+- 回退到 v0.21.1：`git checkout v0.21.1`
+
+---
+
 ## v0.21.1 — 2026-12-16（技能页自证数据来源）
 
 ### Changed

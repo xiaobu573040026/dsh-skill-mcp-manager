@@ -590,6 +590,7 @@ window.__ModuleLoader__.load({
       var bks = useState(null); var backupBox = bks[0], setBackupBox = bks[1];
       var mvs = useState(null); var modelBox = mvs[0], setModelBox = mvs[1];
       var cbs = useState(null); var conflictBox = cbs[0], setConflictBox = cbs[1];
+      var dfs = useState(null); var driftBox = dfs[0], setDriftBox = dfs[1];
       var tls = useState(null); var toolsBox = tls[0], setToolsBox = tls[1];
       var fls = useState(null); var filterBox = fls[0], setFilterBox = fls[1];
 
@@ -664,6 +665,11 @@ window.__ModuleLoader__.load({
         postJson('/action', { op: 'mcp.reconnect', serverName: it.serverName })
           .then(function () { toast('ok', '已重连 ' + it.serverName); load(); })
           .catch(function (e) { toast('bad', '重连失败：' + String((e && e.message) || e)); });
+      }
+      function openDrift(snapshot) {
+        getJson(PREFIX + '/drift' + (snapshot ? '?snapshot=1' : ''))
+          .then(function (j) { setDriftBox(j); })
+          .catch(function (e) { toast('bad', '漂移检查失败：' + String((e && e.message) || e)); });
       }
       function openConflicts() {
         setConflictBox({ conflicts: (data && data.conflicts) || [], errors: (data && data.errors) || [] });
@@ -790,6 +796,7 @@ window.__ModuleLoader__.load({
             data ? h('span', { className: 'scm-stat' }, 'MCP ' + mcps.length) : null,
             data && data.version ? h('span', { className: 'scm-stat' }, 'v' + data.version) : null,
             data ? h(Btn, { onClick: openConflicts }, '冲突 ' + ((data.conflicts || []).length)) : null,
+            h(Btn, { onClick: function () { openDrift(false); } }, '漂移'),
             h(Btn, { onClick: openBackups }, '备份'),
             h(Btn, { onClick: load, disabled: busy }, busy ? '扫描中…' : '刷新'))),
         h('div', { className: 'scm-tabs', role: 'tablist' }, tabs.map(function (t) {
@@ -849,6 +856,18 @@ window.__ModuleLoader__.load({
             h('div', { className: 'scm-pre' }, modelBox.visible.join(', ') || '（无）'),
             h('div', null, '已停用（' + modelBox.hidden.length + '）'),
             h('div', { className: 'scm-pre' }, modelBox.hidden.join(', ') || '（无）'))) : null,
+        driftBox ? h(Modal, { open: true, title: '配置漂移（基线 vs 当前）', onClose: function () { setDriftBox(null); },
+          footer: [
+            h(Btn, { key: 's', onClick: function () { openDrift(true); } }, '重建基线'),
+            h(Btn, { key: 'c', onClick: function () { setDriftBox(null); } }, '关闭')
+          ] },
+          !driftBox.hasBaseline
+            ? h('div', null, driftBox.hint || '尚无基线。', h('div', null, '点「重建基线」把当前 profile 配置存为对照点，之后就能看出改了什么。'))
+            : h('div', null,
+                h('div', null, '基线时间：' + (driftBox.since || '—') + ' · 结论：' + (driftBox.verdict === 'clean' ? '✅ 无漂移' : '⚠️ 有漂移')),
+                (driftBox.profileChanges || []).length ? h('div', { className: 'scm-pre' }, (driftBox.profileChanges || []).map(function (c) { return c.profile + ' · ' + c.kind + (c.bytes ? ' bytes ' + c.bytes.from + '→' + c.bytes.to : ''); }).join('\n')) : null,
+                h('div', null, '技能：+ ' + (((driftBox.skills && driftBox.skills.added) || []).join(', ') || '无') + ' / - ' + (((driftBox.skills && driftBox.skills.removed) || []).join(', ') || '无')),
+                h('div', null, 'MCP：+ ' + (((driftBox.mcp && driftBox.mcp.added) || []).join(', ') || '无') + ' / - ' + (((driftBox.mcp && driftBox.mcp.removed) || []).join(', ') || '无')))) : null,
         conflictBox ? h(Modal, { open: true, title: '冲突与扫描错误', onClose: function () { setConflictBox(null); },
           footer: [h(Btn, { key: 'c', onClick: function () { setConflictBox(null); } }, '关闭')] },
           h('div', null,
